@@ -72,15 +72,26 @@ function ok(label) {
   ok('bắt buộc host và username');
 
   // --- vault: giữ bí mật khi sửa mà để trống ô mật khẩu ---
-  vault.saveConnection({ id: saved.id, name: 'Web prod v2', host: '10.0.0.5', username: 'deploy', authType: 'password', password: '' });
+  vault.saveConnection({
+    id: saved.id,
+    name: 'Web prod v2',
+    host: '10.0.0.5',
+    username: 'deploy',
+    authType: 'password',
+    password: '',
+  });
   assert.strictEqual(vault.getConnectionFull(saved.id).password, 'super-secret');
   assert.strictEqual(vault.getConnectionFull(saved.id).name, 'Web prod v2');
   ok('sửa mà để trống ô mật khẩu thì giữ nguyên mật khẩu cũ');
 
   // --- vault: đổi sang key thì xoá mật khẩu ---
   const keyConn = vault.saveConnection({
-    name: 'DB', host: 'db.internal', username: 'root',
-    authType: 'key', privateKeyPath: '~/.ssh/id_ed25519', passphrase: 'pp',
+    name: 'DB',
+    host: 'db.internal',
+    username: 'root',
+    authType: 'key',
+    privateKeyPath: '~/.ssh/id_ed25519',
+    passphrase: 'pp',
   });
   assert.strictEqual(vault.getConnectionFull(keyConn.id).password, undefined);
   assert.strictEqual(vault.getConnectionFull(keyConn.id).passphrase, 'pp');
@@ -95,7 +106,11 @@ function ok(label) {
     password: '',
     jumpHostId: keyConn.id,
   });
-  vault.saveTunnel(saved.id, { type: 'dynamic', name: 'SOCKS', localPort: 1080 });
+  vault.saveTunnel(saved.id, {
+    type: 'dynamic',
+    name: 'SOCKS',
+    localPort: 1080,
+  });
   vault.saveTunnel(saved.id, {
     type: 'remote',
     name: 'Remote API',
@@ -107,7 +122,7 @@ function ok(label) {
   assert.strictEqual(tunnelConnection.jumpHostId, keyConn.id);
   assert.deepStrictEqual(
     tunnelConnection.tunnels.map((tunnel) => tunnel.type),
-    ['dynamic', 'remote']
+    ['dynamic', 'remote'],
   );
   ok('vault schema v4 lưu jump host và nhiều loại tunnel');
 
@@ -210,12 +225,24 @@ function ok(label) {
   // --- workspace: mỗi tab là một công việc gồm nhiều pane khác máy chủ ---
   final.saveWorkspace({
     tabs: [
-      { name: 'Deploy hotfix', layout: 'horizontal', connections: [saved.id, jumpUser.id, 'khong-ton-tai'] },
-      { name: 'Toàn kết nối đã xoá', layout: 'vertical', connections: ['khong-ton-tai'] },
+      {
+        name: 'Deploy hotfix',
+        layout: 'horizontal',
+        connections: [saved.id, jumpUser.id, 'khong-ton-tai'],
+      },
+      {
+        name: 'Toàn kết nối đã xoá',
+        layout: 'vertical',
+        connections: ['khong-ton-tai'],
+      },
     ],
   });
   assert.deepStrictEqual(final.getWorkspace().tabs, [
-    { name: 'Deploy hotfix', layout: 'horizontal', connections: [saved.id, jumpUser.id] },
+    {
+      name: 'Deploy hotfix',
+      layout: 'horizontal',
+      connections: [saved.id, jumpUser.id],
+    },
   ]);
   ok('tab giữ được nhiều pane khác máy chủ và bỏ kết nối không còn tồn tại');
 
@@ -228,7 +255,19 @@ function ok(label) {
   ok('workspace kiểu cũ đọc lên thành mỗi kết nối một tab');
 
   final.saveWorkspace({
-    tabs: [{ name: 'Deploy hotfix', layout: 'horizontal', connections: [saved.id, jumpUser.id] }],
+    tabs: [{ name: 'Local', layout: 'vertical', connections: ['local'] }],
+  });
+  assert.deepStrictEqual(final.getWorkspace().tabs[0].connections, ['local']);
+  ok('workspace giữ lại terminal cục bộ để mở lại lần sau');
+
+  final.saveWorkspace({
+    tabs: [
+      {
+        name: 'Deploy hotfix',
+        layout: 'horizontal',
+        connections: [saved.id, jumpUser.id],
+      },
+    ],
   });
 
   const removal = final.deleteConnection(saved.id);
@@ -259,6 +298,10 @@ function ok(label) {
 })().catch((err) => {
   console.error('\nTHAT BAI: ' + err.message);
   console.error(err.stack);
-  try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* thu muc tam co the da bi xoa */ }
+  try {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  } catch {
+    /* thu muc tam co the da bi xoa */
+  }
   process.exit(1);
 });

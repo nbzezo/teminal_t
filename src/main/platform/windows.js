@@ -24,6 +24,14 @@ class WindowsPlatform extends BasePlatform {
     if (configured) return configured;
     return this._existsSync(OPENSSH_AGENT_PIPE) ? OPENSSH_AGENT_PIPE : null;
   }
+
+  localShell() {
+    return {
+      file: 'powershell.exe',
+      args: ['-NoLogo'],
+      label: 'Windows PowerShell',
+    };
+  }
 }
 
 module.exports = { WindowsPlatform, OPENSSH_AGENT_PIPE };

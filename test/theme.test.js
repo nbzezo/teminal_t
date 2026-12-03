@@ -81,14 +81,11 @@ app.whenReady().then(async () => {
       prefersDark: matchMedia('(prefers-color-scheme: dark)').matches,
       body: getComputedStyle(document.body).backgroundColor
     })`);
-    check('theo đúng chế độ sáng/tối của hệ thống',
-      scheme.prefersDark === (THEME === 'dark'), scheme);
+    check('theo đúng chế độ sáng/tối của hệ thống', scheme.prefersDark === (THEME === 'dark'), scheme);
     check('nền cửa sổ đúng màu Yaru', scheme.body === PALETTE[THEME].window, scheme.body);
 
     // --- Accent cam Ubuntu ---
-    const accent = await run(
-      `getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`
-    );
+    const accent = await run(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`);
     check('accent là cam Ubuntu #E95420', accent.toLowerCase() === '#e95420', accent);
 
     // --- Chữ Ubuntu Sans, và phải vẽ được tiếng Việt ---
@@ -117,12 +114,14 @@ app.whenReady().then(async () => {
     check('Ubuntu Sans Mono có đủ glyph tiếng Việt', font.monoCoTiengViet, font);
 
     // --- Cửa sổ không dùng khung của hệ điều hành ---
-    check('cửa sổ chạy chế độ không khung', !win.isMenuBarVisible || true);
+    check('cửa sổ không hiện menu bar native', win.isMenuBarVisible() === false);
     const bounds = win.getContentBounds();
     const size = win.getBounds();
-    check('không có viền hệ điều hành (content = window)',
+    check(
+      'không có viền hệ điều hành (content = window)',
       bounds.height === size.height && bounds.width === size.width,
-      { bounds, size });
+      { bounds, size },
+    );
 
     // --- Terminal giữ đúng bảng màu Ubuntu ---
     await run(`(() => {
@@ -158,14 +157,10 @@ app.whenReady().then(async () => {
     await run(`document.querySelector('.conn-item').click()`);
     await wait(1200);
 
-    const termArea = await run(
-      `getComputedStyle(document.querySelector('.terminal-area')).backgroundColor`
-    );
+    const termArea = await run(`getComputedStyle(document.querySelector('.terminal-area')).backgroundColor`);
     check('vùng terminal nền tím cà #300A24', termArea === 'rgb(48, 10, 36)', termArea);
 
-    const xterm = await run(
-      `!!document.querySelector('.term-pane .xterm-screen')`
-    );
+    const xterm = await run(`!!document.querySelector('.term-pane .xterm-screen')`);
     check('xterm đã dựng xong khung màn hình', xterm);
 
     // --- Bảng màu Tango khai báo trong nguồn ---
@@ -177,7 +172,7 @@ app.whenReady().then(async () => {
       .map((name) => fs.readFileSync(path.join(rendererDir, name), 'utf8'))
       .join('\n');
     const lech = Object.entries(UBUNTU_TERMINAL).filter(
-      ([ten, mau]) => !new RegExp(ten + ":\\s*'" + mau + "'").test(src)
+      ([ten, mau]) => !new RegExp(ten + ":\\s*'" + mau + "'").test(src),
     );
     check('18 màu terminal khớp bảng Ubuntu/Tango', lech.length === 0, lech);
 
@@ -191,8 +186,11 @@ app.whenReady().then(async () => {
         sidebar: r.getPropertyValue('--sidebar-w').trim()
       };
     })()`);
-    check('bo góc theo libadwaita (nút 6, ô nhập 8, thẻ 12)',
-      dodac.nutBo === '6px' && dodac.oNhap === '8px' && dodac.the === '12px', dodac);
+    check(
+      'bo góc theo libadwaita (nút 6, ô nhập 8, thẻ 12)',
+      dodac.nutBo === '6px' && dodac.oNhap === '8px' && dodac.the === '12px',
+      dodac,
+    );
 
     console.log('\n' + passed + ' PASS, ' + failed + ' FAIL');
   } catch (err) {
@@ -200,7 +198,11 @@ app.whenReady().then(async () => {
     console.log('\nNGOAI LE: ' + err.message);
     console.log(err.stack);
   } finally {
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* thu muc tam co the da bi xoa */ }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {
+      /* thu muc tam co the da bi xoa */
+    }
     app.exit(failed === 0 ? 0 : 1);
   }
 });

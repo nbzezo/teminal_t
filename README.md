@@ -1,6 +1,6 @@
 # SSH Manager
 
-Ứng dụng desktop (Electron) để lưu, truy cập nhanh và thao tác lệnh trên các máy chủ SSH.
+Ứng dụng desktop (Electron) để dùng terminal cục bộ và lưu, truy cập nhanh các máy chủ SSH.
 Giao diện lấy cảm hứng từ Yaru/libadwaita và hỗ trợ Windows 10/11 cùng Ubuntu Desktop
 22.04/24.04 LTS. Xem [hướng dẫn và GAP Analysis đa nền tảng](docs/CROSS_PLATFORM.md).
 
@@ -16,48 +16,49 @@ Toàn bộ kho — kể cả tên máy chủ — được mã hoá bằng khoá 
 
 ## Chức năng
 
-| Việc cần làm            | Cách làm                                                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Thêm máy chủ            | Nút **+ Kết nối** hoặc <kbd>Ctrl</kbd>+<kbd>N</kbd>                                                                    |
-| Kết nối                 | Bấm vào máy trong danh sách bên trái                                                                                   |
-| Tìm và kết nối nhanh    | <kbd>Ctrl</kbd>+<kbd>K</kbd>, gõ tên/host, <kbd>Enter</kbd>                                                            |
-| Lọc danh sách           | Ô tìm kiếm ở cột trái (khớp tên, host, user, nhóm, ghi chú)                                                            |
-| Nhiều phiên cùng lúc    | Mỗi lần kết nối mở một tab riêng; <kbd>Ctrl</kbd>+<kbd>Tab</kbd> hoặc <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd> để chuyển |
-| Chia terminal           | Nút chia dọc/ngang hoặc <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E/O</kbd>; tối đa 4 pane, **mỗi pane là một kết nối SSH riêng** |
-| Pane sang máy chủ khác  | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>, hoặc chuột phải máy chủ ở cột trái → **Mở thành pane trong tab này**      |
-| Pane khỏi xác thực lại  | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> thêm shell trên chính kết nối đang mở; nhanh nhưng rớt kết nối là mất cả nhóm |
-| Đổi tên tab             | Bấm đúp vào tab hoặc chuột phải → **Đổi tên tab**; tab là một công việc chứ không phải một máy chủ                      |
-| Chuyển giữa các pane    | <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>4</kbd>, hoặc bấm vào pane                                                             |
-| Đóng phiên              | <kbd>Ctrl</kbd>+<kbd>W</kbd> đóng pane, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> đóng cả tab                       |
-| Kết nối lại khi rớt     | Nút **Kết nối lại** hiện ngay trên pane đã ngắt, giữ nguyên vị trí trong tab                                            |
-| Xem toàn bộ phím tắt    | <kbd>F1</kbd>                                                                                                          |
-| Lệnh dùng nhiều         | Lưu/tìm theo tên, nhóm hoặc nội dung ở thanh **Lệnh nhanh**; hỗ trợ biến `${name}` và điền trước khi gửi               |
-| Lệnh chạy tự động       | Điền ô _Lệnh chạy ngay khi kết nối_ trong form máy chủ                                                                 |
-| Lấy sẵn host có rồi     | Nút **Nhập config** đọc `~/.ssh/config`                                                                                |
-| Phân loại môi trường    | Chọn Development/Staging/Production; Production luôn cảnh báo trước khi kết nối                                        |
-| Sao chép cấu hình       | Mở form sửa rồi chọn **Sao chép**; credential vẫn nằm trong vault mã hoá                                               |
-| Sao chép trong terminal | Nút copy, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>Insert</kbd>, hoặc bật *copy khi bôi đen* |
-| Dán vào terminal        | Nút paste, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> hoặc <kbd>Shift</kbd>+<kbd>Insert</kbd>; bracketed paste       |
-| Menu trong terminal     | Chuột phải: sao chép, dán, tìm, chọn tất cả, chia pane (riêng hoặc dùng chung), đóng pane                               |
-| Mở link trong terminal  | Bấm thẳng vào URL; link mở bằng trình duyệt của hệ điều hành                                                            |
-| Cỡ chữ terminal         | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd>, áp cho mọi tab và được ghi nhớ                             |
-| Gõ tiếng Việt           | UniKey bảng mã **Unicode** (Telex/VNI); ký tự `keyCode 229` được chuyển nguyên vẹn qua SSH                              |
-| Tìm trong terminal      | <kbd>Ctrl</kbd>+<kbd>F</kbd> mở thanh tìm có đếm kết quả, tới/lui và phân biệt hoa thường                               |
-| Khoá kho                | <kbd>Ctrl</kbd>+<kbd>L</kbd> — ngắt hết phiên và xoá khoá khỏi RAM                                                     |
-| Đổi master password     | Nút ⚙ trên thanh tiêu đề                                                                                               |
-| Backup/khôi phục        | ⚙ → **Backup mã hoá**; credential không được xuất mặc định                                                             |
-| Quản lý host key        | ⚙ → **Host key đã tin cậy** để xem fingerprint hoặc quên một mục                                                       |
-| Quản lý file SFTP       | Nút SFTP: breadcrumb, sắp xếp theo tên/kích thước/ngày, upload nhiều file, đổi tên, chmod, xoá có xác nhận             |
-| Port forwarding         | Nút tunnel hỗ trợ Local, Remote và SOCKS5 Dynamic; đều bind loopback và tự đóng theo kết nối                           |
-| Jump host               | Chọn một cấu hình đã lưu trong ô **Jump host**; mỗi hop xác minh host key độc lập; `ProxyJump` được nhập tự động       |
-| Ghi log phiên           | Nút ghi log trong phiên; nút sáng đỏ khi đang ghi, luôn cảnh báo dữ liệu nhạy cảm và mặc định tắt                      |
-| Tự kết nối lại          | Bật trong cấu hình máy chủ; retry 1/2/4 giây, tối đa 3 lần. Bật phiên bền thì kiên nhẫn tới 10 phút               |
-| Phiên bền (tmux)        | Ô **Phiên bền** trong form máy chủ, hoặc ⚙ → bật cho mọi máy. Rớt mạng không mất việc đang chạy                    |
-| Xem và dọn phiên tmux   | Nút **Phiên trên máy chủ** trên thanh công cụ, hoặc chuột phải trong terminal                                      |
-| Tuỳ chỉnh terminal      | ⚙ → **Terminal**: font, cỡ chữ, màu nền, copy khi bôi đen; áp dụng ngay cho các tab đang mở                            |
-| Chế độ sáng/tối         | ⚙ → **Chung**: theo hệ thống, luôn sáng, hoặc luôn tối                                                                 |
-| Dashboard máy chủ       | Nút dashboard trong phiên đã kết nối; CPU/RAM/disk/uptime/load tự làm mới mỗi 10 giây, chỉ đọc và không cài agent      |
-| Nhật ký chẩn đoán       | ⚙ → **Bảo mật**; mặc định tắt, nội dung đi qua đúng bộ lọc che secret như thông báo lỗi                                |
+| Việc cần làm            | Cách làm                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Thêm máy chủ            | Nút **+ Kết nối** hoặc <kbd>Ctrl</kbd>+<kbd>N</kbd>                                                                             |
+| Terminal máy này        | Nút **Terminal cục bộ** hoặc <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>; dùng PowerShell trên Windows và `$SHELL` trên Linux |
+| Kết nối                 | Bấm vào máy trong danh sách bên trái                                                                                            |
+| Tìm và kết nối nhanh    | <kbd>Ctrl</kbd>+<kbd>K</kbd>, gõ tên/host, <kbd>Enter</kbd>                                                                     |
+| Lọc danh sách           | Ô tìm kiếm ở cột trái (khớp tên, host, user, nhóm, ghi chú)                                                                     |
+| Nhiều phiên cùng lúc    | Mỗi lần kết nối mở một tab riêng; <kbd>Ctrl</kbd>+<kbd>Tab</kbd> hoặc <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd> để chuyển       |
+| Chia terminal           | Nút chia dọc/ngang hoặc <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E/O</kbd>; tối đa 4 pane, mỗi pane có PTY riêng                   |
+| Pane sang máy chủ khác  | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>, hoặc chuột phải máy chủ ở cột trái → **Mở thành pane trong tab này**             |
+| Pane khỏi xác thực lại  | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> thêm shell trên chính kết nối đang mở; nhanh nhưng rớt kết nối là mất cả nhóm     |
+| Đổi tên tab             | Bấm đúp vào tab hoặc chuột phải → **Đổi tên tab**; tab là một công việc chứ không phải một máy chủ                              |
+| Chuyển giữa các pane    | <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>4</kbd>, hoặc bấm vào pane                                                                     |
+| Đóng phiên              | <kbd>Ctrl</kbd>+<kbd>W</kbd> đóng pane, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> đóng cả tab                               |
+| Kết nối lại khi rớt     | Nút **Kết nối lại** hiện ngay trên pane đã ngắt, giữ nguyên vị trí trong tab                                                    |
+| Xem toàn bộ phím tắt    | <kbd>F1</kbd>                                                                                                                   |
+| Lệnh dùng nhiều         | Lưu/tìm theo tên, nhóm hoặc nội dung ở thanh **Lệnh nhanh**; hỗ trợ biến `${name}` và điền trước khi gửi                        |
+| Lệnh chạy tự động       | Điền ô _Lệnh chạy ngay khi kết nối_ trong form máy chủ                                                                          |
+| Lấy sẵn host có rồi     | Nút **Nhập config** đọc `~/.ssh/config`                                                                                         |
+| Phân loại môi trường    | Chọn Development/Staging/Production; Production luôn cảnh báo trước khi kết nối                                                 |
+| Sao chép cấu hình       | Mở form sửa rồi chọn **Sao chép**; credential vẫn nằm trong vault mã hoá                                                        |
+| Sao chép trong terminal | Nút copy, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>Insert</kbd>, hoặc bật _copy khi bôi đen_         |
+| Dán vào terminal        | Nút paste, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> hoặc <kbd>Shift</kbd>+<kbd>Insert</kbd>; bracketed paste               |
+| Menu trong terminal     | Chuột phải: sao chép, dán, tìm, chọn tất cả, chia pane (riêng hoặc dùng chung), đóng pane                                       |
+| Mở link trong terminal  | Bấm thẳng vào URL; link mở bằng trình duyệt của hệ điều hành                                                                    |
+| Cỡ chữ terminal         | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd>, áp cho mọi tab và được ghi nhớ                                     |
+| Gõ tiếng Việt           | UniKey bảng mã **Unicode** (Telex/VNI); ký tự `keyCode 229` được chuyển nguyên vẹn qua SSH                                      |
+| Tìm trong terminal      | <kbd>Ctrl</kbd>+<kbd>F</kbd> mở thanh tìm có đếm kết quả, tới/lui và phân biệt hoa thường                                       |
+| Khoá kho                | <kbd>Ctrl</kbd>+<kbd>L</kbd> — ngắt hết phiên và xoá khoá khỏi RAM                                                              |
+| Đổi master password     | Nút ⚙ trên thanh tiêu đề                                                                                                        |
+| Backup/khôi phục        | ⚙ → **Backup mã hoá**; credential không được xuất mặc định                                                                      |
+| Quản lý host key        | ⚙ → **Host key đã tin cậy** để xem fingerprint hoặc quên một mục                                                                |
+| Quản lý file SFTP       | Nút SFTP: breadcrumb, sắp xếp theo tên/kích thước/ngày, upload nhiều file, đổi tên, chmod, xoá có xác nhận                      |
+| Port forwarding         | Nút tunnel hỗ trợ Local, Remote và SOCKS5 Dynamic; đều bind loopback và tự đóng theo kết nối                                    |
+| Jump host               | Chọn một cấu hình đã lưu trong ô **Jump host**; mỗi hop xác minh host key độc lập; `ProxyJump` được nhập tự động                |
+| Ghi log phiên           | Nút ghi log trong phiên; nút sáng đỏ khi đang ghi, luôn cảnh báo dữ liệu nhạy cảm và mặc định tắt                               |
+| Tự kết nối lại          | Bật trong cấu hình máy chủ; retry 1/2/4 giây, tối đa 3 lần. Bật phiên bền thì kiên nhẫn tới 10 phút                             |
+| Phiên bền (tmux)        | Ô **Phiên bền** trong form máy chủ, hoặc ⚙ → bật cho mọi máy. Rớt mạng không mất việc đang chạy                                 |
+| Xem và dọn phiên tmux   | Nút **Phiên trên máy chủ** trên thanh công cụ, hoặc chuột phải trong terminal                                                   |
+| Tuỳ chỉnh terminal      | ⚙ → **Terminal**: font, cỡ chữ, màu nền, copy khi bôi đen; áp dụng ngay cho các tab đang mở                                     |
+| Chế độ sáng/tối         | ⚙ → **Chung**: theo hệ thống, luôn sáng, hoặc luôn tối                                                                          |
+| Dashboard máy chủ       | Nút dashboard trong phiên đã kết nối; CPU/RAM/disk/uptime/load tự làm mới mỗi 10 giây, chỉ đọc và không cài agent               |
+| Nhật ký chẩn đoán       | ⚙ → **Bảo mật**; mặc định tắt, nội dung đi qua đúng bộ lọc che secret như thông báo lỗi                                         |
 
 Máy chủ được xếp theo nhóm, trong mỗi nhóm ưu tiên máy vừa dùng gần nhất. Danh sách
 dùng được hoàn toàn bằng bàn phím: <kbd>Tab</kbd> vào danh sách, mũi tên để đi,
@@ -70,7 +71,7 @@ chờ — tab được dựng sẵn nhưng chỉ kết nối khi bạn bấm. Đ
 ## Pane và tab
 
 Một **tab là một công việc**, không phải một máy chủ. Bên trong nó là tối đa 4 pane, và
-mỗi pane là **một kết nối SSH riêng** — kể cả khi hai pane trỏ về cùng một máy. Nhờ vậy
+mỗi pane là một PTY riêng: kết nối SSH hoặc shell trên chính máy đang mở ứng dụng. Nhờ vậy
 một tab "Deploy" chứa được pane app server, pane database và pane đọc log ở ba máy khác
 nhau; pane nào rớt thì chỉ pane đó chết, phần còn lại của công việc vẫn nguyên.
 
@@ -99,7 +100,7 @@ lần kết nối sau bạn nhận lại đúng màn hình cũ kèm thư mục v
 
 Ba điều thay đổi khi bật, cần biết trước:
 
-- **Đóng pane là *rời phiên*, không phải kết thúc.** Việc vẫn chạy trên máy chủ. Kết
+- **Đóng pane là _rời phiên_, không phải kết thúc.** Việc vẫn chạy trên máy chủ. Kết
   thúc hẳn bằng chuột phải → **Kết thúc phiên trên máy chủ**, hoặc trong bảng
   **Phiên trên máy chủ**. Cả hai đều hỏi xác nhận.
 - **Khoá kho không dừng được việc từ xa nữa.** Xem mục Bảo mật.
@@ -214,22 +215,23 @@ npm test
 
 Các phép kiểm tra được chia theo các tầng sau:
 
-| Lệnh                    | Kiểm cái gì                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run lint`          | ESLint trên cả main (CommonJS) lẫn renderer (ES module); `npm test` chạy lint trước                                                              |
-| `npm run test:platform` | Adapter Windows/Linux: home path, Unicode, separator và SSH agent                                                                                |
-| `npm run test:runtime`  | Ghi log phiên không làm sập app, điều tiết dòng dữ liệu terminal, nhớ vị trí cửa sổ, tham số KDF, nhật ký chẩn đoán                              |
-| `npm run test:vault`    | Mã hoá, đọc/ghi kho, đổi master password, chống rò bí mật ra đĩa                                                                                 |
-| `npm run test:security` | Validation, che lỗi, phát hiện lệnh nguy hiểm, migration và backup mã hoá                                                                        |
-| `npm run test:import`   | Bộ đọc `~/.ssh/config`: wildcard, thiếu trường, nhập trùng                                                                                       |
-| `npm run test:utf8`     | Tiếng Việt qua đường SSH, kể cả khi gói tin bị cắt từng byte một                                                                                 |
-| `npm run test:ssh`      | Dựng SSH server thật trên `127.0.0.1`: password, key thường/key có passphrase, PTY, resize và host key đổi                                       |
-| `npm run test:tmux`     | Đặt tên phiên (kể cả tên máy chủ tiếng Việt), chặn 15 mẫu command injection, dựng lệnh gắn phiên; rồi qua SSH thật: probe, exec có pty, resize, đường lùi khi máy chủ không có tmux |
-| `npm run test:sftp`     | Canonical path, traversal guard, CRUD, chmod, upload/download và progress                                                                        |
-| `npm run test:tunnel`   | Forward TCP, port conflict, stop và teardown theo phiên SSH                                                                                      |
+| Lệnh                    | Kiểm cái gì                                                                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`          | ESLint trên cả main (CommonJS) lẫn renderer (ES module); `npm test` chạy lint trước                                                                                                                                        |
+| `npm run test:platform` | Adapter Windows/Linux: home path, Unicode, separator và SSH agent                                                                                                                                                          |
+| `npm run test:runtime`  | Ghi log phiên không làm sập app, điều tiết dòng dữ liệu terminal, nhớ vị trí cửa sổ, tham số KDF, nhật ký chẩn đoán                                                                                                        |
+| `npm run test:local`    | PTY cục bộ thật: mở shell theo hệ điều hành, input/output, resize và cleanup                                                                                                                                               |
+| `npm run test:vault`    | Mã hoá, đọc/ghi kho, đổi master password, chống rò bí mật ra đĩa                                                                                                                                                           |
+| `npm run test:security` | Validation, che lỗi, phát hiện lệnh nguy hiểm, migration và backup mã hoá                                                                                                                                                  |
+| `npm run test:import`   | Bộ đọc `~/.ssh/config`: wildcard, thiếu trường, nhập trùng                                                                                                                                                                 |
+| `npm run test:utf8`     | Tiếng Việt qua đường SSH, kể cả khi gói tin bị cắt từng byte một                                                                                                                                                           |
+| `npm run test:ssh`      | Dựng SSH server thật trên `127.0.0.1`: password, key thường/key có passphrase, PTY, resize và host key đổi                                                                                                                 |
+| `npm run test:tmux`     | Đặt tên phiên (kể cả tên máy chủ tiếng Việt), chặn 15 mẫu command injection, dựng lệnh gắn phiên; rồi qua SSH thật: probe, exec có pty, resize, đường lùi khi máy chủ không có tmux                                        |
+| `npm run test:sftp`     | Canonical path, traversal guard, CRUD, chmod, upload/download và progress                                                                                                                                                  |
+| `npm run test:tunnel`   | Forward TCP, port conflict, stop và teardown theo phiên SSH                                                                                                                                                                |
 | `npm run test:ui`       | Chạy Electron thật: tạo kho, thêm máy chủ, tìm kiếm, bảng Ctrl+K, lệnh nhanh, hộp nhập liệu, thanh tìm terminal, khoá/mở lại, và nhiều pane khác máy chủ trong một tab (nhãn pane, đổi tên tab, số tab cho tên phiên tmux) |
-| `npm run test:ime`      | Bộ gõ tiếng Việt: phím trong lúc soạn thảo, tìm không dấu, dữ liệu sống sót qua vòng khoá/mở                                                     |
-| `npm run test:theme`    | Khoá các giá trị Ubuntu: accent cam, bảng Tango, nền tím cà, chữ Ubuntu Sans có glyph tiếng Việt, số đo libadwaita — chạy cả chế độ sáng lẫn tối |
+| `npm run test:ime`      | Bộ gõ tiếng Việt: phím trong lúc soạn thảo, tìm không dấu, dữ liệu sống sót qua vòng khoá/mở                                                                                                                               |
+| `npm run test:theme`    | Khoá các giá trị Ubuntu: accent cam, bảng Tango, nền tím cà, chữ Ubuntu Sans có glyph tiếng Việt, số đo libadwaita — chạy cả chế độ sáng lẫn tối                                                                           |
 
 Test dùng thư mục dữ liệu tạm, không đụng tới kho thật của bạn.
 
@@ -268,6 +270,7 @@ nên mỗi màn hình nằm trong một file riêng thay vì một `app.js` kh�
 ```
 src/main/
   main.js           cửa sổ, IPC, hộp thoại xác nhận, tự khoá, xác nhận khi thoát
+  local-terminal.js PTY cục bộ PowerShell/$SHELL, resize, flow control và teardown
   vault.js          kho kết nối và lệnh nhanh, nhập từ ~/.ssh/config
   crypto.js         scrypt + AES-256-GCM, đọc tham số KDF ghi trong kho
   validation.js     validation đầu vào, che lỗi và nhận diện lệnh nguy hiểm

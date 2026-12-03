@@ -28,8 +28,7 @@ const api = {
     saveSettings: (settings) => ipcRenderer.invoke('vault:saveSettings', settings),
     workspace: () => ipcRenderer.invoke('vault:workspace'),
     saveWorkspace: (workspace) => ipcRenderer.invoke('vault:saveWorkspace', workspace),
-    exportBackup: (password, options) =>
-      ipcRenderer.invoke('vault:exportBackup', password, options),
+    exportBackup: (password, options) => ipcRenderer.invoke('vault:exportBackup', password, options),
     importBackup: (password) => ipcRenderer.invoke('vault:importBackup', password),
     // Main process là nơi giữ đồng hồ tự khoá; renderer chỉ báo có hoạt động.
     ping: () => ipcRenderer.send('vault:activity'),
@@ -56,8 +55,7 @@ const api = {
   ssh: {
     // `slot` là vị trí tab/pane, chỉ gồm số — main process dựng tên phiên tmux
     // từ đó cộng với tên máy chủ trong kho.
-    open: (sessionId, connectionId, size, slot) =>
-      ipcRenderer.invoke('ssh:open', sessionId, connectionId, size, slot),
+    open: (sessionId, connectionId, size, slot) => ipcRenderer.invoke('ssh:open', sessionId, connectionId, size, slot),
     reconnect: (sessionId, connectionId, size, slot) =>
       ipcRenderer.invoke('ssh:reconnect', sessionId, connectionId, size, slot),
     // Pane mới trên chính kết nối SSH đang chạy, không bắt tay lại.
@@ -76,6 +74,13 @@ const api = {
     onStatus: subscribe('ssh:status', (sessionId, status) => [sessionId, status]),
   },
 
+  local: {
+    open: (sessionId, size) => ipcRenderer.invoke('local:open', sessionId, size),
+    input: (sessionId, data) => ipcRenderer.send('local:input', sessionId, data),
+    resize: (sessionId, cols, rows) => ipcRenderer.send('local:resize', sessionId, cols, rows),
+    close: (sessionId) => ipcRenderer.invoke('local:close', sessionId),
+  },
+
   dialogs: {
     pickPrivateKey: () => ipcRenderer.invoke('dialog:pickPrivateKey'),
     confirm: (message, detail) => ipcRenderer.invoke('dialog:confirm', message, detail),
@@ -90,7 +95,8 @@ const api = {
     list: (sessionId, remotePath) => ipcRenderer.invoke('sftp:list', sessionId, remotePath),
     mkdir: (sessionId, parentPath, name) => ipcRenderer.invoke('sftp:mkdir', sessionId, parentPath, name),
     rename: (sessionId, remotePath, newName) => ipcRenderer.invoke('sftp:rename', sessionId, remotePath, newName),
-    remove: (sessionId, remotePath, isDirectory) => ipcRenderer.invoke('sftp:remove', sessionId, remotePath, isDirectory),
+    remove: (sessionId, remotePath, isDirectory) =>
+      ipcRenderer.invoke('sftp:remove', sessionId, remotePath, isDirectory),
     chmod: (sessionId, remotePath, mode) => ipcRenderer.invoke('sftp:chmod', sessionId, remotePath, mode),
     upload: (sessionId, remoteDirectory) => ipcRenderer.invoke('sftp:upload', sessionId, remoteDirectory),
     download: (sessionId, remotePath) => ipcRenderer.invoke('sftp:download', sessionId, remotePath),

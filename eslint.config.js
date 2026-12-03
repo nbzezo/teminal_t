@@ -79,7 +79,7 @@ const rules = {
 
 module.exports = [
   {
-    ignores: ['node_modules/**', 'dist/**', '.builder-cache/**'],
+    ignores: ['**/node_modules/**', '**/target/**', '**/test-artifacts/**', 'Teminal_rust/ui/xterm.js', 'Teminal_rust/ui/addon-*.js', 'dist/**', '.builder-cache/**'],
   },
   {
     files: ['src/main/**/*.js', 'test/**/*.js', 'eslint.config.js'],

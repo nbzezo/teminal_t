@@ -21,6 +21,7 @@ import {
   formatUptime,
   TERM_THEME,
   TERMINAL_FONTS,
+  LOCAL_CONNECTION_ID,
 } from './core.js';
 import { renderConnections } from './connections.js';
 import { openPalette } from './palette.js';
@@ -100,7 +101,9 @@ let workspaceSaveTimer = null;
 function scheduleWorkspaceSave() {
   clearTimeout(workspaceSaveTimer);
   workspaceSaveTimer = setTimeout(() => {
-    call(bridge.vault.saveWorkspace({ tabs: workspaceSnapshot() })).catch(() => {});
+    call(bridge.vault.saveWorkspace({ tabs: workspaceSnapshot() })).catch((err) =>
+      setStatus('Không lưu được workspace: ' + err.message, 'error'),
+    );
   }, 1000);
 }
 
@@ -472,6 +475,7 @@ async function refreshTmuxSessions(sessionId) {
 export async function openSession(connId, options = {}) {
   const conn = connectionById(connId);
   if (!conn) return null;
+  const isLocal = connId === LOCAL_CONNECTION_ID;
 
   const sessionId = crypto.randomUUID();
   const workspaceId = options.workspaceId || sessionId;
@@ -488,7 +492,10 @@ export async function openSession(connId, options = {}) {
   $('terminals').appendChild(pane);
 
   const term = new Terminal({
-    theme: { ...TERM_THEME, background: state.settings.terminalBackground || TERM_THEME.background },
+    theme: {
+      ...TERM_THEME,
+      background: state.settings.terminalBackground || TERM_THEME.background,
+    },
     fontFamily: TERMINAL_FONTS[state.settings.terminalFontFamily] || TERMINAL_FONTS['ubuntu-mono'],
     fontSize: state.settings.terminalFontSize || 14,
     lineHeight: 1.1,
@@ -516,8 +523,9 @@ export async function openSession(connId, options = {}) {
   fit.fit();
 
   registerLinkProvider(term);
-  wireTerminalInput(term, (data) => bridge.ssh.input(sessionId, data));
-  term.onResize(({ cols, rows }) => bridge.ssh.resize(sessionId, cols, rows));
+  const terminalBridge = isLocal ? bridge.local : bridge.ssh;
+  wireTerminalInput(term, (data) => terminalBridge.input(sessionId, data));
+  term.onResize(({ cols, rows }) => terminalBridge.resize(sessionId, cols, rows));
   term.onSelectionChange(() => {
     if (!state.settings.copyOnSelect || !term.hasSelection()) return;
     const text = term.getSelection();
@@ -541,6 +549,7 @@ export async function openSession(connId, options = {}) {
     workspaceId,
     logging: false,
     searchQuery: '',
+    local: isLocal,
   };
   state.sessions.set(sessionId, session);
   if (!state.workspaces.has(workspaceId)) {
@@ -586,11 +595,11 @@ export async function openSession(connId, options = {}) {
     return sessionId;
   }
 
-  term.writeln('\x1b[90mĐang kết nối tới ' + conn.username + '@' + conn.host + '…\x1b[0m');
-
   try {
     const slot = slotOf(session);
-    if (options.share && options.sourceSessionId) {
+    if (isLocal) {
+      await call(bridge.local.open(sessionId, { cols: term.cols, rows: term.rows }));
+    } else if (options.share && options.sourceSessionId) {
       await call(
         bridge.ssh.split(sessionId, options.sourceSessionId, { cols: term.cols, rows: term.rows }, connId, slot),
       );
@@ -664,7 +673,8 @@ export function closeSession(sessionId, silent) {
   clearTimeout(session.reconnectTimer);
   hidePaneBanner(session);
   if (!silent) noteDetach(session);
-  bridge.ssh.close(sessionId);
+  if (session.local) bridge.local.close(sessionId);
+  else bridge.ssh.close(sessionId);
   session.term.dispose();
   session.pane.remove();
   state.sessions.delete(sessionId);
@@ -737,7 +747,9 @@ function renderHeader() {
   const conn = session && connectionById(session.connId);
   if (session && conn) {
     $('hb-title').textContent = conn.name;
-    const endpoint = conn.username + '@' + conn.host + (conn.port !== 22 ? ':' + conn.port : '');
+    const endpoint = session.local
+      ? 'Shell trên máy này'
+      : conn.username + '@' + conn.host + (conn.port !== 22 ? ':' + conn.port : '');
     $('hb-subtitle').textContent = session.tmuxName ? endpoint + ' · ' + session.tmuxName : endpoint;
     // Vừa gắn lại việc cũ hay vừa mở phiên mới — hai trường hợp nhìn giống hệt
     // nhau trên màn hình, nên phải nói ra.
@@ -746,24 +758,16 @@ function renderHeader() {
       : '';
   } else {
     $('hb-title').textContent = 'SSH Manager';
-    $('hb-subtitle').textContent = state.sessions.size
-      ? state.sessions.size + ' phiên đang mở'
-      : 'Chưa có phiên nào';
+    $('hb-subtitle').textContent = state.sessions.size ? state.sessions.size + ' phiên đang mở' : 'Chưa có phiên nào';
   }
   const connected = Boolean(session && session.status === 'connected');
+  const remoteConnected = connected && !session.local;
   // Mọi nút cần một phiên đã kết nối đều phải mờ đi cùng lúc, không để ba nút
   // vẫn sáng rồi chỉ trả về một toast lỗi khi bấm.
-  for (const id of [
-    'btn-terminal-copy',
-    'btn-terminal-paste',
-    'btn-dashboard',
-    'btn-tmux',
-    'btn-sftp',
-    'btn-tunnels',
-    'btn-session-log',
-  ]) {
+  for (const id of ['btn-terminal-copy', 'btn-terminal-paste', 'btn-session-log']) {
     $(id).disabled = !connected;
   }
+  for (const id of ['btn-dashboard', 'btn-tmux', 'btn-sftp', 'btn-tunnels']) $(id).disabled = !remoteConnected;
   // Pane mới là kết nối độc lập nên không phụ thuộc pane hiện tại còn sống hay
   // không; chỉ cần đang có một tab để đặt nó vào.
   for (const id of ['btn-split-v', 'btn-split-h']) $(id).disabled = !session;
@@ -780,7 +784,9 @@ function renderPaneLabels() {
     if (!session.pane._label) continue;
     const conn = connectionById(session.connId);
     session.pane._label.textContent = conn
-      ? conn.name + ' · ' + conn.username + '@' + conn.host
+      ? session.local
+        ? conn.name
+        : conn.name + ' · ' + conn.username + '@' + conn.host
       : session.name;
   }
 }
@@ -790,7 +796,7 @@ function paneSummary(panes) {
   return panes
     .map(([, session]) => {
       const conn = connectionById(session.connId);
-      return conn ? conn.name + ' — ' + conn.username + '@' + conn.host : session.name;
+      return conn ? (session.local ? conn.name : conn.name + ' — ' + conn.username + '@' + conn.host) : session.name;
     })
     .join('\n');
 }
@@ -848,7 +854,11 @@ export function renderTabs() {
       showContextMenu({ x: event.clientX, y: event.clientY }, [
         { label: 'Đổi tên tab…', action: () => renameWorkspace(workspaceId) },
         { separator: true },
-        { label: 'Đóng tab', action: () => closeWorkspace(workspaceId), destructive: true },
+        {
+          label: 'Đóng tab',
+          action: () => closeWorkspace(workspaceId),
+          destructive: true,
+        },
       ]);
     });
     tab.addEventListener('keydown', (event) => {
@@ -911,7 +921,7 @@ export function initSessionEvents() {
     } else if (status.state === 'error') {
       session.status = 'gone';
       session.logging = false;
-      if (!session.tmuxName) session.lostWork = true;
+      if (!session.tmuxName && !session.local) session.lostWork = true;
       session.term.writeln('\r\n\x1b[31m✗ ' + status.message + '\x1b[0m');
       setPaneState(session, 'dead', status.message);
       setStatus(status.message, 'error');
@@ -919,7 +929,7 @@ export function initSessionEvents() {
     } else if (status.state === 'closed' || status.state === 'ended') {
       session.status = 'gone';
       session.logging = false;
-      if (!session.tmuxName && !session.manualClose) session.lostWork = true;
+      if (!session.tmuxName && !session.local && !session.manualClose) session.lostWork = true;
       session.term.writeln('\r\n\x1b[90m— ' + status.message + ' —\x1b[0m');
       setPaneState(session, 'dead', status.message);
       setStatus(status.message);
@@ -982,7 +992,11 @@ function noteDetach(session) {
     ([id, other]) => id !== session.id && other.connId === session.connId && other.status === 'connected',
   );
   const text = 'Phiên ' + session.tmuxName + ' vẫn chạy trên máy chủ.';
-  if (sibling) setStatus(text, null, { label: 'Xem phiên', onClick: () => openTmuxSessions(sibling[0]) });
+  if (sibling)
+    setStatus(text, null, {
+      label: 'Xem phiên',
+      onClick: () => openTmuxSessions(sibling[0]),
+    });
   else setStatus(text);
 }
 
@@ -1104,7 +1118,13 @@ export function duplicateActivePane() {
   const session = state.sessions.get(state.activeSessionId);
   if (!session) return setStatus('Chưa có pane nào để nhân bản.', 'error');
   const workspace = state.workspaces.get(session.workspaceId);
-  return splitActiveSession((workspace && workspace.layout) || 'vertical', { share: true });
+  return splitActiveSession((workspace && workspace.layout) || 'vertical', {
+    share: !session.local,
+  });
+}
+
+export function openLocalSession() {
+  return openSession(LOCAL_CONNECTION_ID);
 }
 
 /** Mở một máy chủ thành pane trong tab đang xem; chưa có tab nào thì mở tab mới. */
@@ -1112,7 +1132,9 @@ export function openConnectionAsPane(connId) {
   const session = state.sessions.get(state.activeSessionId);
   if (!session) return openSession(connId);
   const workspace = state.workspaces.get(session.workspaceId);
-  return splitActiveSession((workspace && workspace.layout) || 'vertical', { connId });
+  return splitActiveSession((workspace && workspace.layout) || 'vertical', {
+    connId,
+  });
 }
 
 export function focusPane(index) {
@@ -1194,7 +1216,10 @@ export function applyTerminalAppearance(settings) {
     session.term.options.fontFamily =
       TERMINAL_FONTS[state.settings.terminalFontFamily] || TERMINAL_FONTS['ubuntu-mono'];
     session.term.options.fontSize = state.settings.terminalFontSize;
-    session.term.options.theme = { ...TERM_THEME, background: state.settings.terminalBackground };
+    session.term.options.theme = {
+      ...TERM_THEME,
+      background: state.settings.terminalBackground,
+    };
     session.fit.fit();
   }
 }
@@ -1203,39 +1228,62 @@ function openTerminalMenu(event, sessionId) {
   const session = state.sessions.get(sessionId);
   if (!session) return;
   const hasSelection = session.term.hasSelection();
-  showContextMenu(
-    { x: event.clientX, y: event.clientY },
-    [
-      { label: 'Sao chép', action: copyTerminalSelection, disabled: !hasSelection },
-      { label: 'Dán', action: pasteTerminalClipboard, disabled: session.status !== 'connected' },
-      { separator: true },
-      { label: 'Tìm trong terminal', action: openSearchBar, disabled: session.status !== 'connected' },
-      { label: 'Chọn tất cả', action: () => session.term.selectAll() },
-      { separator: true },
-      { label: 'Chia dọc — kết nối riêng', action: () => splitActiveSession('vertical') },
-      { label: 'Chia ngang — kết nối riêng', action: () => splitActiveSession('horizontal') },
-      { label: 'Chia với máy chủ khác…', action: () => openPalette({ mode: 'pane' }) },
-      {
-        label: 'Nhân bản trên cùng kết nối',
-        action: duplicateActivePane,
-        disabled: session.status !== 'connected',
-      },
-      { separator: true },
-      {
-        label: 'Phiên trên máy chủ…',
-        action: () => openTmuxSessions(sessionId),
-        disabled: session.status !== 'connected',
-      },
-      {
-        label: 'Kết thúc phiên trên máy chủ',
-        action: () => killOwnTmuxSession(sessionId),
-        disabled: session.status !== 'connected' || !session.tmuxName,
-        destructive: true,
-      },
-      { separator: true },
-      { label: 'Đóng pane', action: () => closeSession(sessionId), destructive: true },
-    ],
-  );
+  const remoteConnected = session.status === 'connected' && !session.local;
+  showContextMenu({ x: event.clientX, y: event.clientY }, [
+    {
+      label: 'Sao chép',
+      action: copyTerminalSelection,
+      disabled: !hasSelection,
+    },
+    {
+      label: 'Dán',
+      action: pasteTerminalClipboard,
+      disabled: session.status !== 'connected',
+    },
+    { separator: true },
+    {
+      label: 'Tìm trong terminal',
+      action: openSearchBar,
+      disabled: session.status !== 'connected',
+    },
+    { label: 'Chọn tất cả', action: () => session.term.selectAll() },
+    { separator: true },
+    {
+      label: 'Chia dọc — kết nối riêng',
+      action: () => splitActiveSession('vertical'),
+    },
+    {
+      label: 'Chia ngang — kết nối riêng',
+      action: () => splitActiveSession('horizontal'),
+    },
+    {
+      label: 'Chia với máy chủ khác…',
+      action: () => openPalette({ mode: 'pane' }),
+    },
+    {
+      label: session.local ? 'Nhân bản terminal cục bộ' : 'Nhân bản trên cùng kết nối',
+      action: duplicateActivePane,
+      disabled: session.status !== 'connected',
+    },
+    { separator: true },
+    {
+      label: 'Phiên trên máy chủ…',
+      action: () => openTmuxSessions(sessionId),
+      disabled: !remoteConnected,
+    },
+    {
+      label: 'Kết thúc phiên trên máy chủ',
+      action: () => killOwnTmuxSession(sessionId),
+      disabled: session.status !== 'connected' || !session.tmuxName,
+      destructive: true,
+    },
+    { separator: true },
+    {
+      label: 'Đóng pane',
+      action: () => closeSession(sessionId),
+      destructive: true,
+    },
+  ]);
 }
 
 /** Kết thúc hẳn phiên tmux của chính pane này, rồi đóng pane. */
@@ -1275,8 +1323,7 @@ function runSearch(direction) {
     caseSensitive: $('term-search-case').getAttribute('aria-pressed') === 'true',
     decorations: SEARCH_DECORATIONS,
   };
-  const found =
-    direction < 0 ? session.search.findPrevious(query, options) : session.search.findNext(query, options);
+  const found = direction < 0 ? session.search.findPrevious(query, options) : session.search.findNext(query, options);
   if (!found) $('term-search-count').textContent = 'không có';
 }
 
@@ -1423,7 +1470,11 @@ export async function restoreWorkspace() {
     let workspaceId = null;
     for (const connId of tab.connections || []) {
       if (!connectionById(connId)) continue;
-      const sessionId = await openSession(connId, { idle: true, workspaceId, direction: tab.layout });
+      const sessionId = await openSession(connId, {
+        idle: true,
+        workspaceId,
+        direction: tab.layout,
+      });
       if (!sessionId || workspaceId) continue;
       // Pane đầu tiên tạo ra tab; các pane sau phải rơi vào đúng tab đó.
       workspaceId = state.sessions.get(sessionId).workspaceId;

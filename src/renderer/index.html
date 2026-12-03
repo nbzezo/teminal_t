@@ -65,7 +65,12 @@
         </div>
 
         <div id="lock-strength" class="strength" data-score="0" hidden>
-          <div class="strength-track"><span></span><span></span><span></span><span></span></div>
+          <div class="strength-track">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
           <span id="lock-strength-label" class="strength-label dim"></span>
         </div>
 
@@ -84,6 +89,7 @@
           <span class="hb-title">Máy chủ</span>
           <div class="hb-actions">
             <button id="btn-new" class="hb-btn" title="Kết nối mới (Ctrl+N)" aria-label="Kết nối mới"></button>
+            <button id="btn-local" class="hb-btn" title="Terminal cục bộ (Ctrl+Shift+N)" aria-label="Mở terminal cục bộ"></button>
           </div>
         </div>
 
@@ -222,30 +228,142 @@
         <div class="dialog-body">
           <h3 class="section-title">Chung</h3>
           <dl class="listbox info-list">
-            <dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>Tìm nhanh và kết nối</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>N</kbd></dt><dd>Kết nối mới</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>L</kbd></dt><dd>Khoá kho</dd>
-            <dt><kbd>F1</kbd></dt><dd>Bảng phím tắt này</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>K</kbd>
+            </dt>
+            <dd>Tìm nhanh và kết nối</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>N</kbd>
+            </dt>
+            <dd>Kết nối mới</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>N</kbd>
+            </dt>
+            <dd>Mở terminal trên máy này</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>L</kbd>
+            </dt>
+            <dd>Khoá kho</dd>
+            <dt><kbd>F1</kbd></dt>
+            <dd>Bảng phím tắt này</dd>
           </dl>
           <h3 class="section-title">Tab và pane</h3>
           <dl class="listbox info-list">
-            <dt><kbd>Ctrl</kbd>+<kbd>Tab</kbd></dt><dd>Tab kế tiếp</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd></dt><dd>Chuyển tới tab thứ N</dd>
-            <dt><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>4</kbd></dt><dd>Chuyển tới pane thứ N</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></dt><dd>Chia dọc — pane mới là kết nối riêng</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></dt><dd>Chia ngang — pane mới là kết nối riêng</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></dt><dd>Thêm pane từ máy chủ khác</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></dt><dd>Nhân bản pane trên cùng kết nối</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>W</kbd></dt><dd>Đóng pane</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd></dt><dd>Đóng cả tab</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Tab</kbd>
+            </dt>
+            <dd>Tab kế tiếp</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>1</kbd>
+              …
+              <kbd>9</kbd>
+            </dt>
+            <dd>Chuyển tới tab thứ N</dd>
+            <dt>
+              <kbd>Alt</kbd>
+              +
+              <kbd>1</kbd>
+              …
+              <kbd>4</kbd>
+            </dt>
+            <dd>Chuyển tới pane thứ N</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>E</kbd>
+            </dt>
+            <dd>Chia dọc — pane mới là kết nối riêng</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>O</kbd>
+            </dt>
+            <dd>Chia ngang — pane mới là kết nối riêng</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>K</kbd>
+            </dt>
+            <dd>Thêm pane từ máy chủ khác</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>D</kbd>
+            </dt>
+            <dd>Nhân bản pane trên cùng kết nối</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>W</kbd>
+            </dt>
+            <dd>Đóng pane</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>W</kbd>
+            </dt>
+            <dd>Đóng cả tab</dd>
           </dl>
           <h3 class="section-title">Terminal</h3>
           <dl class="listbox info-list">
-            <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></dt><dd>Sao chép</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></dt><dd>Dán</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>F</kbd></dt><dd>Tìm trong scrollback</dd>
-            <dt><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd></dt><dd>Cỡ chữ</dd>
-            <dt>Chuột phải</dt><dd>Menu sao chép, dán, chia pane</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>C</kbd>
+            </dt>
+            <dd>Sao chép</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>Shift</kbd>
+              +
+              <kbd>V</kbd>
+            </dt>
+            <dd>Dán</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>F</kbd>
+            </dt>
+            <dd>Tìm trong scrollback</dd>
+            <dt>
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>+</kbd>
+              /
+              <kbd>Ctrl</kbd>
+              +
+              <kbd>-</kbd>
+            </dt>
+            <dd>Cỡ chữ</dd>
+            <dt>Chuột phải</dt>
+            <dd>Menu sao chép, dán, chia pane</dd>
           </dl>
         </div>
         <footer class="dialog-foot">
@@ -445,7 +563,11 @@
               <span class="row-label">Câu lệnh</span>
               <textarea id="s-command" rows="3" placeholder="tail -f /var/log/nginx/error.log" required></textarea>
             </label>
-            <p class="row-note dim">Dùng <code>${TEN}</code> để được hỏi giá trị trước khi gửi.</p>
+            <p class="row-note dim">
+              Dùng
+              <code>${TEN}</code>
+              để được hỏi giá trị trước khi gửi.
+            </p>
             <label class="row">
               <span class="row-label">Nhóm</span>
               <input id="s-group" type="text" placeholder="Vận hành" />
@@ -489,9 +611,18 @@
           <section data-panel="general">
             <h3 class="section-title">Chế độ màu</h3>
             <div class="segmented">
-              <label><input type="radio" name="themeChoice" value="system" checked /><span>Theo hệ thống</span></label>
-              <label><input type="radio" name="themeChoice" value="light" /><span>Sáng</span></label>
-              <label><input type="radio" name="themeChoice" value="dark" /><span>Tối</span></label>
+              <label>
+                <input type="radio" name="themeChoice" value="system" checked />
+                <span>Theo hệ thống</span>
+              </label>
+              <label>
+                <input type="radio" name="themeChoice" value="light" />
+                <span>Sáng</span>
+              </label>
+              <label>
+                <input type="radio" name="themeChoice" value="dark" />
+                <span>Tối</span>
+              </label>
             </div>
             <div class="listbox">
               <label class="row row-switch">
@@ -511,9 +642,7 @@
               <label class="row row-switch">
                 <span class="row-label">
                   Phiên bền cho mọi máy chủ
-                  <small class="dim">
-                    Mặc định chung; từng máy vẫn tự bật/tắt được. Phiên vẫn chạy trên máy chủ sau khi khoá kho.
-                  </small>
+                  <small class="dim">Mặc định chung; từng máy vẫn tự bật/tắt được. Phiên vẫn chạy trên máy chủ sau khi khoá kho.</small>
                 </span>
                 <input id="setting-persistent-default" type="checkbox" class="switch" />
               </label>
@@ -664,7 +793,9 @@
             <button id="sftp-upload" type="button" class="btn btn-suggested btn-sm">Upload</button>
           </div>
           <div id="sftp-progress-row" class="sftp-progress-row" hidden>
-            <div class="progress"><div id="sftp-progress-bar" class="progress-bar"></div></div>
+            <div class="progress">
+              <div id="sftp-progress-bar" class="progress-bar"></div>
+            </div>
             <span id="sftp-progress" class="dim"></span>
             <button id="sftp-cancel" type="button" class="btn btn-flat btn-sm">Huỷ truyền</button>
           </div>
@@ -735,9 +866,7 @@
           </div>
         </header>
         <div class="dialog-body">
-          <p class="dim tmux-hint">
-            Phiên bền vẫn chạy sau khi bạn đóng pane hoặc khoá kho. Kết thúc một phiên là dừng mọi tiến trình trong đó.
-          </p>
+          <p class="dim tmux-hint">Phiên bền vẫn chạy sau khi bạn đóng pane hoặc khoá kho. Kết thúc một phiên là dừng mọi tiến trình trong đó.</p>
           <div id="tmux-loading" class="dashboard-loading dim">Đang hỏi máy chủ…</div>
           <p id="tmux-empty" class="dim" hidden></p>
           <div id="tmux-list" class="tmux-list"></div>
@@ -752,21 +881,49 @@
     <div id="dashboard-modal" class="overlay" hidden>
       <div class="dialog dashboard-dialog">
         <header class="dialog-head">
-          <div><h2>Trạng thái máy chủ</h2><p id="dashboard-subtitle" class="dim dashboard-subtitle"></p></div>
+          <div>
+            <h2>Trạng thái máy chủ</h2>
+            <p id="dashboard-subtitle" class="dim dashboard-subtitle"></p>
+          </div>
           <button id="dashboard-refresh" type="button" class="btn btn-flat btn-sm">Làm mới</button>
         </header>
         <div class="dialog-body">
           <div id="dashboard-error" class="banner banner-error" hidden></div>
           <div id="dashboard-loading" class="dashboard-loading dim">Đang lấy số liệu chỉ đọc…</div>
           <div id="dashboard-grid" class="dashboard-grid" hidden>
-            <article class="metric-card"><span>CPU</span><strong id="metric-cpu">—</strong><small id="metric-load" class="dim"></small></article>
-            <article class="metric-card"><span>RAM</span><strong id="metric-memory">—</strong><small id="metric-memory-detail" class="dim"></small></article>
-            <article class="metric-card"><span>Ổ đĩa /</span><strong id="metric-disk">—</strong><small id="metric-disk-detail" class="dim"></small></article>
-            <article class="metric-card"><span>Uptime</span><strong id="metric-uptime">—</strong><small id="metric-collected" class="dim"></small></article>
+            <article class="metric-card">
+              <span>CPU</span>
+              <strong id="metric-cpu">—</strong>
+              <small id="metric-load" class="dim"></small>
+            </article>
+            <article class="metric-card">
+              <span>RAM</span>
+              <strong id="metric-memory">—</strong>
+              <small id="metric-memory-detail" class="dim"></small>
+            </article>
+            <article class="metric-card">
+              <span>Ổ đĩa /</span>
+              <strong id="metric-disk">—</strong>
+              <small id="metric-disk-detail" class="dim"></small>
+            </article>
+            <article class="metric-card">
+              <span>Uptime</span>
+              <strong id="metric-uptime">—</strong>
+              <small id="metric-collected" class="dim"></small>
+            </article>
           </div>
-          <p class="row-note dim">Tự làm mới mỗi 10 giây. Chỉ dùng lệnh đọc <code>/proc</code> và <code>df</code>; không cài agent, không dùng sudo.</p>
+          <p class="row-note dim">
+            Tự làm mới mỗi 10 giây. Chỉ dùng lệnh đọc
+            <code>/proc</code>
+            và
+            <code>df</code>
+            ; không cài agent, không dùng sudo.
+          </p>
         </div>
-        <footer class="dialog-foot"><span class="spacer"></span><button type="button" class="btn btn-flat" data-close="dashboard-modal">Đóng</button></footer>
+        <footer class="dialog-foot">
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-flat" data-close="dashboard-modal">Đóng</button>
+        </footer>
       </div>
     </div>
 

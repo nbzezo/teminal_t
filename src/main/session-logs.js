@@ -34,7 +34,10 @@ class SessionLogs {
     if (this.streams.has(sessionId)) return true;
     // Hộp thoại lưu file đã hỏi ghi đè rồi, nên 'w' mới là cờ đúng; 'wx' sẽ
     // thất bại đúng với file người dùng vừa chủ động chọn.
-    const stream = this.createWriteStream(filePath, { flags: 'w', mode: 0o600 });
+    const stream = this.createWriteStream(filePath, {
+      flags: 'w',
+      mode: 0o600,
+    });
     stream.on('error', (err) => this._fail(sessionId, stream, err));
     this.streams.set(sessionId, stream);
     return true;
@@ -50,13 +53,25 @@ class SessionLogs {
     this.onFailure(sessionId, safeErrorMessage(err));
   }
 
-  write(sessionId, data) {
+  write(sessionId, data, onDrain) {
     const stream = this.streams.get(sessionId);
-    if (!stream || stream.destroyed) return;
+    if (!stream || stream.destroyed) return true;
     try {
-      stream.write(data);
+      const ready = stream.write(data);
+      if (!ready && onDrain) {
+        const resume = () => {
+          stream.removeListener('drain', resume);
+          stream.removeListener('close', resume);
+          stream.removeListener('error', resume);
+          stream.removeListener('finish', resume);
+          onDrain();
+        };
+        for (const event of ['drain', 'close', 'error', 'finish']) stream.once(event, resume);
+      }
+      return ready;
     } catch (err) {
       this._fail(sessionId, stream, err);
+      return true;
     }
   }
 

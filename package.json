@@ -1,7 +1,7 @@
 {
   "name": "sshman",
   "version": "1.2.0",
-  "description": "SSH connection manager - luu, truy cap nhanh va thao tac lenh",
+  "description": "Local terminal and SSH connection manager",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
@@ -12,8 +12,9 @@
     "build:win:icon": "electron-builder --win nsis portable --config.win.icon=assets/icon.ico",
     "build:linux:icon": "electron-builder --linux AppImage deb --config.linux.icon=assets/icon.png",
     "lint": "eslint .",
-    "test": "npm run lint && node test/platform.test.js && node test/security.test.js && node test/vault.test.js && node test/backup.test.js && node test/import.test.js && node test/sftp.test.js && node test/tunnel.test.js && node test/metrics.test.js && node test/runtime.test.js && node test/utf8.test.js && node test/tmux.test.js && node test/tmux-net.test.js && node test/ssh.test.js && electron test/ui.test.js && electron test/ime.test.js && npm run test:theme",
+    "test": "npm run lint && node test/platform.test.js && node test/security.test.js && node test/vault.test.js && node test/backup.test.js && node test/import.test.js && node test/sftp.test.js && node test/tunnel.test.js && node test/metrics.test.js && node test/runtime.test.js && node test/local.test.js && node test/utf8.test.js && node test/tmux.test.js && node test/tmux-net.test.js && node test/ssh.test.js && electron test/ui.test.js && electron test/ime.test.js && npm run test:theme",
     "test:runtime": "node test/runtime.test.js",
+    "test:local": "node test/local.test.js",
     "test:platform": "node test/platform.test.js",
     "test:vault": "node test/vault.test.js",
     "test:security": "node test/security.test.js && node test/backup.test.js",
@@ -64,8 +65,8 @@
       ],
       "category": "Network",
       "executableName": "ssh-manager",
-      "synopsis": "Trình quản lý kết nối SSH",
-      "description": "Lưu và mở các phiên SSH tương tác trên Windows và Ubuntu Desktop"
+      "synopsis": "Terminal cục bộ và trình quản lý SSH",
+      "description": "Mở terminal cục bộ và các phiên SSH tương tác trên Windows và Ubuntu Desktop"
     }
   },
   "dependencies": {
@@ -74,11 +75,15 @@
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/addon-search": "^0.15.0",
     "@xterm/xterm": "^5.5.0",
+    "node-pty": "1.1.0",
     "ssh2": "^1.17.0"
   },
   "devDependencies": {
-    "electron": "^44.0.0",
+    "electron": "^44.10.0",
     "electron-builder": "^26.15.3",
     "eslint": "^10.9.1"
+  },
+  "allowScripts": {
+    "node-pty@1.1.0": true
   }
 }

@@ -30,6 +30,9 @@ fs.writeFileSync(
     'Host alias-khong-hostname',
     '  User minhtu',
     '',
+    'Host alias-mot alias-hai',
+    '  User shared',
+    '',
     // Một mục hỏng không được phép làm hỏng cả lần nhập
     'Host host-sai',
     '  HostName khong hop le/tí nào',
@@ -41,7 +44,7 @@ fs.writeFileSync(
     '  ProxyJump deploy@web-prod:2222',
     '',
   ].join('\n'),
-  'utf8'
+  'utf8',
 );
 
 const { Vault } = require(path.join(__dirname, '..', 'src', 'main', 'vault.js'));
@@ -60,8 +63,8 @@ function ok(label) {
   const result = vault.importSshConfig();
   const list = vault.listConnections();
 
-  assert.strictEqual(result.added, 4);
-  ok('nhập đúng 4 mục hợp lệ, bỏ qua Host wildcard');
+  assert.strictEqual(result.added, 6);
+  ok('nhập đúng 6 mục hợp lệ, bỏ qua Host wildcard');
 
   // Trước đây một mục sai định dạng ném lỗi ra giữa vòng lặp và giết cả lần nhập.
   assert.strictEqual(result.errors.length, 1);
@@ -95,13 +98,17 @@ function ok(label) {
   assert.strictEqual(alias.host, 'alias-khong-hostname');
   ok('không có HostName thì dùng chính alias làm host');
 
+  assert.ok(list.some((c) => c.name === 'alias-mot'));
+  assert.ok(list.some((c) => c.name === 'alias-hai'));
+  ok('một dòng Host có nhiều alias được tách thành từng kết nối');
+
   assert.ok(list.every((c) => c.group === 'Imported'));
   ok('các mục nhập vào được gom nhóm Imported');
 
   const again = vault.importSshConfig();
   assert.strictEqual(again.added, 0);
-  assert.strictEqual(again.skipped, 5);
-  assert.strictEqual(vault.listConnections().length, 4);
+  assert.strictEqual(again.skipped, 7);
+  assert.strictEqual(vault.listConnections().length, 6);
   ok('nhập lại lần nữa không tạo bản trùng');
 
   fs.rmSync(fakeHome, { recursive: true, force: true });
@@ -109,6 +116,10 @@ function ok(label) {
 })().catch((err) => {
   console.error('\nTHAT BAI: ' + err.message);
   console.error(err.stack);
-  try { fs.rmSync(fakeHome, { recursive: true, force: true }); } catch { /* thu muc tam co the da bi xoa */ }
+  try {
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  } catch {
+    /* thu muc tam co the da bi xoa */
+  }
   process.exit(1);
 });

@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { pipeline } = require('stream');
 const { validateId } = require('./validation');
 const { resolveRemotePath, safeRemoteName } = require('./remote-path');
 
@@ -37,12 +38,24 @@ class SftpService {
     return entry.sftpPromise;
   }
 
+  async _assertScoped(entry, sftp, target) {
+    const root = resolveRemotePath(entry.conn.sftpRoot || '/', entry.conn.sftpRoot || '/');
+    const realpath = (value) =>
+      new Promise((resolve, reject) => sftp.realpath(value, (err, result) => (err ? reject(err) : resolve(result))));
+    const [realRoot, realTarget] = await Promise.all([realpath(root), realpath(target)]);
+    if (realTarget !== realRoot && !realTarget.startsWith(realRoot.replace(/\/$/, '') + '/')) {
+      throw new Error('Đường dẫn thật nằm ngoài SFTP root được phép');
+    }
+    return realTarget;
+  }
+
   async list(sessionId, remotePath) {
     const entry = this._entry(sessionId);
     const target = this._remote(entry, remotePath);
     const sftp = await this._sftp(sessionId);
+    const scoped = await this._assertScoped(entry, sftp, target);
     const items = await new Promise((resolve, reject) => {
-      sftp.readdir(target, (err, list) => (err ? reject(err) : resolve(list || [])));
+      sftp.readdir(scoped, (err, list) => (err ? reject(err) : resolve(list || [])));
     });
     return {
       path: target,
@@ -52,7 +65,12 @@ class SftpService {
         size: Number(item.attrs && item.attrs.size) || 0,
         mode: Number(item.attrs && item.attrs.mode) || 0,
         mtime: Number(item.attrs && item.attrs.mtime) || 0,
-        type: item.attrs && item.attrs.isDirectory() ? 'directory' : item.attrs && item.attrs.isSymbolicLink() ? 'symlink' : 'file',
+        type:
+          item.attrs && item.attrs.isDirectory()
+            ? 'directory'
+            : item.attrs && item.attrs.isSymbolicLink()
+              ? 'symlink'
+              : 'file',
       })),
     };
   }
@@ -62,10 +80,21 @@ class SftpService {
     const target = this._remote(entry, remotePath);
     const sftp = await this._sftp(sessionId);
     try {
-      const attrs = await new Promise((resolve, reject) => sftp.stat(target, (err, value) => (err ? reject(err) : resolve(value))));
-      return { exists: true, path: target, size: Number(attrs.size) || 0, directory: attrs.isDirectory() };
+      const scoped = await this._assertScoped(entry, sftp, target);
+      const attrs = await new Promise((resolve, reject) =>
+        sftp.stat(scoped, (err, value) => (err ? reject(err) : resolve(value))),
+      );
+      return {
+        exists: true,
+        path: target,
+        size: Number(attrs.size) || 0,
+        directory: attrs.isDirectory(),
+      };
     } catch (err) {
-      if (err && (err.code === 2 || /no such/i.test(err.message))) return { exists: false, path: target };
+      if (err && (err.code === 2 || /no such/i.test(err.message))) {
+        await this._assertScoped(entry, sftp, path.posix.dirname(target));
+        return { exists: false, path: target };
+      }
       throw err;
     }
   }
@@ -74,7 +103,9 @@ class SftpService {
     const entry = this._entry(sessionId);
     const target = this._remote(entry, path.posix.join(parentPath, safeRemoteName(name)));
     const sftp = await this._sftp(sessionId);
-    await new Promise((resolve, reject) => sftp.mkdir(target, (err) => (err ? reject(err) : resolve())));
+    const parent = await this._assertScoped(entry, sftp, path.posix.dirname(target));
+    const scoped = path.posix.join(parent, path.posix.basename(target));
+    await new Promise((resolve, reject) => sftp.mkdir(scoped, (err) => (err ? reject(err) : resolve())));
     return target;
   }
 
@@ -83,7 +114,12 @@ class SftpService {
     const source = this._remote(entry, sourcePath);
     const destination = this._remote(entry, path.posix.join(path.posix.dirname(source), safeRemoteName(newName)));
     const sftp = await this._sftp(sessionId);
-    await new Promise((resolve, reject) => sftp.rename(source, destination, (err) => (err ? reject(err) : resolve())));
+    const scopedSource = await this._assertScoped(entry, sftp, source);
+    const parent = await this._assertScoped(entry, sftp, path.posix.dirname(destination));
+    const scopedDestination = path.posix.join(parent, path.posix.basename(destination));
+    await new Promise((resolve, reject) =>
+      sftp.rename(scopedSource, scopedDestination, (err) => (err ? reject(err) : resolve())),
+    );
     return destination;
   }
 
@@ -93,8 +129,9 @@ class SftpService {
     const root = resolveRemotePath(entry.conn.sftpRoot || '/', entry.conn.sftpRoot || '/');
     if (target === root) throw new Error('Không được xoá SFTP root');
     const sftp = await this._sftp(sessionId);
+    const scoped = await this._assertScoped(entry, sftp, target);
     const method = isDirectory ? 'rmdir' : 'unlink';
-    await new Promise((resolve, reject) => sftp[method](target, (err) => (err ? reject(err) : resolve())));
+    await new Promise((resolve, reject) => sftp[method](scoped, (err) => (err ? reject(err) : resolve())));
     return true;
   }
 
@@ -104,7 +141,8 @@ class SftpService {
     const parsed = typeof mode === 'string' ? Number.parseInt(mode, 8) : Number(mode);
     if (!Number.isInteger(parsed) || parsed < 0 || parsed > 0o7777) throw new Error('Permission không hợp lệ');
     const sftp = await this._sftp(sessionId);
-    await new Promise((resolve, reject) => sftp.chmod(target, parsed, (err) => (err ? reject(err) : resolve())));
+    const scoped = await this._assertScoped(entry, sftp, target);
+    await new Promise((resolve, reject) => sftp.chmod(scoped, parsed, (err) => (err ? reject(err) : resolve())));
     return true;
   }
 
@@ -114,12 +152,17 @@ class SftpService {
     if (!stat.isFile()) throw new Error('Nguồn upload phải là file');
     const target = this._remote(entry, path.posix.join(remoteDirectory, safeRemoteName(path.basename(localPath))));
     const sftp = await this._sftp(sessionId);
-    const temporary = target + '.upload-' + crypto.randomUUID();
+    const directory = await this._assertScoped(entry, sftp, this._remote(entry, remoteDirectory));
+    const scopedTarget = path.posix.join(directory, path.posix.basename(target));
+    const temporary = scopedTarget + '.upload-' + crypto.randomUUID();
     const result = await this._pipeTransfer({
       sessionId,
       total: stat.size,
       source: fs.createReadStream(localPath),
-      destination: sftp.createWriteStream(temporary, { flags: 'wx', mode: 0o600 }),
+      destination: sftp.createWriteStream(temporary, {
+        flags: 'wx',
+        mode: 0o600,
+      }),
       onProgress,
       result: { remotePath: target },
     });
@@ -130,16 +173,24 @@ class SftpService {
     let backup = null;
     try {
       if (overwrite) {
-        backup = target + '.previous-' + crypto.randomUUID();
-        await rename(target, backup);
+        backup = scopedTarget + '.previous-' + crypto.randomUUID();
+        await rename(scopedTarget, backup);
       }
-      await rename(temporary, target);
+      await rename(temporary, scopedTarget);
       if (backup) await unlink(backup);
       return result;
     } catch (err) {
-      try { await unlink(temporary); } catch { /* file tam co the chua kip tao */ }
+      try {
+        await unlink(temporary);
+      } catch {
+        /* file tam co the chua kip tao */
+      }
       if (backup) {
-        try { await rename(backup, target); } catch { /* khong khoi phuc duoc thi giu nguyen ban backup */ }
+        try {
+          await rename(backup, scopedTarget);
+        } catch {
+          /* khong khoi phuc duoc thi giu nguyen ban backup */
+        }
       }
       throw err;
     }
@@ -149,13 +200,16 @@ class SftpService {
     const entry = this._entry(sessionId);
     const target = this._remote(entry, remotePath);
     const sftp = await this._sftp(sessionId);
-    const attrs = await new Promise((resolve, reject) => sftp.stat(target, (err, value) => (err ? reject(err) : resolve(value))));
+    const scoped = await this._assertScoped(entry, sftp, target);
+    const attrs = await new Promise((resolve, reject) =>
+      sftp.stat(scoped, (err, value) => (err ? reject(err) : resolve(value))),
+    );
     const tmp = localPath + '.part-' + crypto.randomUUID();
     try {
       const result = await this._pipeTransfer({
         sessionId,
         total: Number(attrs.size) || 0,
-        source: sftp.createReadStream(target),
+        source: sftp.createReadStream(scoped),
         destination: fs.createWriteStream(tmp, { flags: 'wx', mode: 0o600 }),
         onProgress,
         result: { localPath },
@@ -172,7 +226,11 @@ class SftpService {
       }
       return result;
     } catch (err) {
-      try { fs.unlinkSync(tmp); } catch { /* file tam co the chua ton tai */ }
+      try {
+        fs.unlinkSync(tmp);
+      } catch {
+        /* file tam co the chua ton tai */
+      }
       throw err;
     }
   }
@@ -193,17 +251,11 @@ class SftpService {
         transferred += chunk.length;
         if (onProgress) onProgress({ transferId, sessionId, transferred, total });
       });
-      source.on('error', finish);
-      destination.on('error', finish);
-      // 'finish' chỉ nói dữ liệu đã được đẩy đi, file descriptor có thể còn mở.
-      // Trên Windows, rename một file đang mở trả EPERM — nên phải đợi 'close'.
-      destination.on('close', () => finish());
-      destination.on('finish', () => {
-        const fallback = setTimeout(() => finish(), 1000);
-        if (typeof fallback.unref === 'function') fallback.unref();
-      });
       this.transfers.set(transferId, { sessionId, source, destination });
-      source.pipe(destination);
+      pipeline(source, destination, (err) => {
+        if (err || destination.closed || destination.destroyed) finish(err || null);
+        else destination.once('close', () => finish());
+      });
     });
   }
 

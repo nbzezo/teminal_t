@@ -1,16 +1,15 @@
 'use strict';
 
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { KnownHosts } = require(path.join(__dirname, '..', 'src', 'main', 'ssh-manager.js'));
 
 const SRC = path.join(__dirname, '..', 'src', 'main');
-const {
-  validateHost,
-  validatePort,
-  validateUsername,
-  inspectCommand,
-  safeErrorMessage,
-} = require(path.join(SRC, 'validation.js'));
+const { validateHost, validatePort, validateUsername, inspectCommand, safeErrorMessage } = require(
+  path.join(SRC, 'validation.js'),
+);
 
 let passed = 0;
 function ok(label) {
@@ -46,5 +45,21 @@ assert.ok(!redacted.includes('abc123'));
 assert.ok(!redacted.includes('xyz'));
 assert.ok(!redacted.includes('\n'));
 ok('error message che secret và loại bỏ xuống dòng');
+
+const mainSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
+const handleStart = mainSource.indexOf('function handle(');
+const handleSource = mainSource.slice(
+  handleStart,
+  mainSource.indexOf('/* =========================================================================', handleStart),
+);
+assert.ok(!handleSource.includes('noteActivity()'));
+ok('IPC nền không được tính là hoạt động người dùng cho auto-lock');
+
+const corruptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshman-known-hosts-'));
+const corruptKnownHosts = path.join(corruptDir, 'known_hosts.json');
+fs.writeFileSync(corruptKnownHosts, '{hỏng');
+assert.throws(() => new KnownHosts(corruptKnownHosts).list(), /known_hosts bị hỏng/);
+fs.rmSync(corruptDir, { recursive: true, force: true });
+ok('known_hosts hỏng bị chặn thay vì âm thầm coi mọi máy là mới');
 
 console.log('\n' + passed + '/' + passed + ' phép kiểm tra đã qua.');

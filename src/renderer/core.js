@@ -7,6 +7,15 @@
  */
 
 export const bridge = window.api;
+export const LOCAL_CONNECTION_ID = 'local';
+const LOCAL_CONNECTION = {
+  id: LOCAL_CONNECTION_ID,
+  name: 'Terminal cục bộ',
+  username: '',
+  host: 'máy này',
+  port: 0,
+  local: true,
+};
 
 export const $ = (id) => document.getElementById(id);
 
@@ -142,6 +151,10 @@ const ICONS = {
     'M4.28 3.22a.75.75 0 0 0-1.06 1.06L6.94 8l-3.72 3.72a.75.75 0 1 0 1.06 1.06L8 9.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L9.06 8l3.72-3.72a.75.75 0 0 0-1.06-1.06L8 6.94Z',
   ],
   plus: ['M7.25 2.5h1.5v4.75h4.75v1.5H8.75v4.75h-1.5V8.75H2.5v-1.5h4.75Z'],
+  terminal: [
+    'M2.5 2.5h11a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1ZM3 4v8h10V4Z',
+    'm4.1 6.1 2 1.9-2 1.9 1 1L8.2 8 5.1 5.1Zm4.4 3.4h3v1.25h-3Z',
+  ],
   copy: [
     'M4 6h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm.5 1.5v4h4v-4Z',
     'M6 3h5a2 2 0 0 1 2 2v5h-1.5V5a.5.5 0 0 0-.5-.5H6Z',
@@ -184,7 +197,9 @@ const ICONS = {
   search: [
     'M7 2a5 5 0 1 0 3.09 8.93l2.99 2.99a.75.75 0 1 0 1.06-1.06l-2.99-2.99A5 5 0 0 0 7 2Zm0 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z',
   ],
-  folder: ['M2 4.5A1.5 1.5 0 0 1 3.5 3h2.2l1.2 1.5h5.6A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5Z'],
+  folder: [
+    'M2 4.5A1.5 1.5 0 0 1 3.5 3h2.2l1.2 1.5h5.6A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5Z',
+  ],
   file: ['M4 1.5h4.6L12.5 5.4V13a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 13V3A1.5 1.5 0 0 1 4 1.5Zm4.5 1.7v2.3h2.3Z'],
   symlink: [
     'M4 1.5h4.6L12.5 5.4V13a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 13V3A1.5 1.5 0 0 1 4 1.5Zm4.5 1.7v2.3h2.3Z',
@@ -483,12 +498,7 @@ export function formatTimestamp(seconds) {
  * riêng đ/Đ không phải chữ có dấu thanh nên phải thay tay.
  */
 function boDau(text) {
-  return String(text)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase();
+  return String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 }
 
 export function matchesFilter(conn, needle) {
@@ -513,6 +523,7 @@ export function sortConnections(list) {
 }
 
 export function connectionById(id) {
+  if (id === LOCAL_CONNECTION_ID) return LOCAL_CONNECTION;
   return state.connections.find((conn) => conn.id === id) || null;
 }
 

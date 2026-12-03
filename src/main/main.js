@@ -19,12 +19,14 @@ const { DiagnosticLog } = require('./diagnostics');
 const { readWindowState, writeWindowState, captureWindowState } = require('./window-state');
 const { SessionLogs } = require('./session-logs');
 const { OutputPump } = require('./output-pump');
+const { LocalTerminalManager } = require('./local-terminal');
 
 const isDev = process.argv.includes('--dev');
 
 let mainWindow = null;
 let vault = null;
 let ssh = null;
+let local = null;
 let sftp = null;
 let diagnostics = null;
 let windowStatePath = null;
@@ -121,7 +123,7 @@ function createWindow() {
   mainWindow.on('close', (event) => {
     writeWindowState(windowStatePath, captureWindowState(mainWindow));
     if (quitConfirmed) return;
-    const liveSessions = ssh ? ssh.sessions.size : 0;
+    const liveSessions = (ssh ? ssh.sessions.size : 0) + (local ? local.sessions.size : 0);
     if (liveSessions === 0 || !vault || !vault.unlocked) return;
     let confirmOnExit = true;
     try {
@@ -136,8 +138,7 @@ function createWindow() {
       .showMessageBox(mainWindow, {
         type: 'warning',
         title: 'Còn phiên SSH đang mở',
-        message:
-          liveSessions === 1 ? 'Còn 1 phiên SSH đang mở' : 'Còn ' + liveSessions + ' phiên SSH đang mở',
+        message: liveSessions === 1 ? 'Còn 1 phiên SSH đang mở' : 'Còn ' + liveSessions + ' phiên SSH đang mở',
         detail: 'Thoát bây giờ sẽ ngắt hết, kể cả lệnh đang chạy dở.',
         buttons: ['Ở lại', 'Thoát và ngắt kết nối'],
         defaultId: 0,
@@ -206,7 +207,6 @@ function handle(channel, fn) {
       if (!mainWindow || event.sender !== mainWindow.webContents) {
         throw new Error('Nguồn IPC không được phép');
       }
-      noteActivity();
       return { ok: true, data: await fn(...args) };
     } catch (err) {
       if (diagnostics) diagnostics.write(channel, err);
@@ -250,6 +250,7 @@ function lockVault() {
   sessionLogs.stopAll();
   for (const sessionId of [...pumps.keys()]) disposePump(sessionId);
   ssh.disconnectAll();
+  local.disconnectAll();
   return vault.lock();
 }
 
@@ -318,22 +319,29 @@ function registerIpc() {
   };
 
   /** Bộ handler chung cho cả mở mới, mở lại và tách pane. */
-  const sessionHandlers = (sessionId) => {
+  const sessionHandlers = (sessionId, manager = ssh) => {
     disposePump(sessionId);
     const send = (channel, payload) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send(channel, sessionId, payload);
       }
     };
+    const pauseReasons = new Set();
+    const setPaused = (reason, paused) => {
+      if (paused) pauseReasons.add(reason);
+      else pauseReasons.delete(reason);
+      return manager.setFlow(sessionId, pauseReasons.size > 0);
+    };
     const pump = new OutputPump(
       (chunk) => send('ssh:data', chunk),
-      (paused) => ssh.setFlow(sessionId, paused),
+      (paused) => setPaused('renderer', paused),
     );
     pumps.set(sessionId, pump);
     return {
       onData: (data) => {
         pump.push(data);
-        sessionLogs.write(sessionId, data);
+        const ready = sessionLogs.write(sessionId, data, () => setPaused('log', false));
+        if (!ready) setPaused('log', true);
       },
       onStatus: (status) => send('ssh:status', status),
       onClose: () => {
@@ -501,6 +509,22 @@ function registerIpc() {
     ssh.disconnect(sessionId);
     return true;
   });
+
+  handle('local:open', (sessionId, size) => {
+    validateId(sessionId, 'Session ID');
+    try {
+      return local.open(sessionId, clampTerminalSize(size), sessionHandlers(sessionId, local));
+    } catch (err) {
+      disposePump(sessionId);
+      throw err;
+    }
+  });
+  handle('local:close', (sessionId) => {
+    validateId(sessionId, 'Session ID');
+    disposePump(sessionId);
+    sessionLogs.stop(sessionId);
+    return local.disconnect(sessionId);
+  });
   handle('ssh:metrics', (sessionId) => ssh.probeMetrics(sessionId));
 
   handle('ssh:tmuxList', (sessionId) => {
@@ -569,12 +593,31 @@ function registerIpc() {
       // Bỏ qua IPC không hợp lệ; không phản chiếu dữ liệu nhạy cảm về renderer.
     }
   });
+  ipcMain.on('local:input', (event, sessionId, data) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return;
+    try {
+      validateId(sessionId, 'Session ID');
+      if (typeof data !== 'string' || data.length > 1024 * 1024) return;
+      noteActivity();
+      local.write(sessionId, data);
+    } catch {
+      // Bỏ qua IPC không hợp lệ.
+    }
+  });
   ipcMain.on('ssh:resize', (event, sessionId, cols, rows) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) return;
     try {
       validateId(sessionId, 'Session ID');
       const size = clampTerminalSize({ cols, rows });
       ssh.resize(sessionId, size.cols, size.rows);
+    } catch {
+      // Bỏ qua IPC không hợp lệ.
+    }
+  });
+  ipcMain.on('local:resize', (event, sessionId, cols, rows) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return;
+    try {
+      local.resize(sessionId, cols, rows);
     } catch {
       // Bỏ qua IPC không hợp lệ.
     }
@@ -675,7 +718,7 @@ function registerIpc() {
   handle('log:status', (sessionId) => sessionLogs.has(validateId(sessionId, 'Session ID')));
   handle('log:start', async (sessionId) => {
     validateId(sessionId, 'Session ID');
-    if (!ssh.has(sessionId)) throw new Error('Phiên SSH không tồn tại');
+    if (!ssh.has(sessionId) && !local.has(sessionId)) throw new Error('Phiên terminal không tồn tại');
     if (sessionLogs.has(sessionId)) return true;
     const warning = await dialog.showMessageBox(mainWindow, {
       type: 'warning',
@@ -694,7 +737,7 @@ function registerIpc() {
       filters: [{ name: 'Terminal log', extensions: ['log', 'txt'] }],
     });
     if (picked.canceled || !picked.filePath) return false;
-    if (!ssh.has(sessionId)) throw new Error('Phiên SSH đã đóng trong lúc chọn file');
+    if (!ssh.has(sessionId) && !local.has(sessionId)) throw new Error('Phiên terminal đã đóng trong lúc chọn file');
     return sessionLogs.start(sessionId, picked.filePath);
   });
   handle('log:stop', (sessionId) => sessionLogs.stop(validateId(sessionId, 'Session ID')));
@@ -781,6 +824,7 @@ if (!app.requestSingleInstanceLock()) {
     diagnostics = new DiagnosticLog(path.join(userData, 'diagnostic.log'));
     vault = new Vault(path.join(userData, 'vault.enc'));
     ssh = new SshManager(new KnownHosts(path.join(userData, 'known_hosts.json')), confirmHostKey);
+    local = new LocalTerminalManager();
     sftp = new SftpService(ssh);
     sessionLogs = new SessionLogs((sessionId, message) => {
       diagnostics.write('log', message);
@@ -802,6 +846,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (sessionLogs) sessionLogs.stopAll();
     if (ssh) ssh.disconnectAll();
+    if (local) local.disconnectAll();
     if (vault) vault.lock();
     if (currentPlatform.shouldQuitOnWindowClose()) app.quit();
   });
@@ -812,6 +857,7 @@ if (!app.requestSingleInstanceLock()) {
     if (sessionLogs) sessionLogs.stopAll();
     for (const sessionId of [...pumps.keys()]) disposePump(sessionId);
     if (ssh) ssh.disconnectAll();
+    if (local) local.disconnectAll();
     if (vault) vault.lock();
   });
 }

@@ -13,8 +13,8 @@ Mọi quyết định theo hệ điều hành nằm trong `src/main/platform/`:
 - `linux.js`: hành vi Linux/`SSH_AUTH_SOCK`.
 - `index.js`: chọn đúng adapter một lần tại biên ứng dụng.
 
-Đường dẫn remote không đi qua adapter này. Dữ liệu terminal SSH đến từ PTY trên máy chủ và
-không phụ thuộc shell cục bộ.
+Đường dẫn remote không đi qua adapter này. Adapter chọn PowerShell trên Windows và `$SHELL`
+trên Linux cho terminal cục bộ; terminal SSH vẫn dùng PTY trên máy chủ.
 
 ## Cài đặt và chạy
 
@@ -53,7 +53,7 @@ dùng headless cần X11/Wayland qua VNC hoặc một desktop environment.
 ## Terminal và phím tắt
 
 xterm.js hiện hỗ trợ ANSI/VT, 256 màu, UTF-8, selection, scrollback, resize, phím điều khiển
-và ứng dụng full-screen thông qua PTY `xterm-256color` của `ssh2`. `StringDecoder` ghép đúng
+và ứng dụng full-screen qua PTY của `ssh2` hoặc `node-pty`. `StringDecoder` ghép đúng
 UTF-8 bị chia giữa nhiều TCP chunk. `Ctrl+C` và `Ctrl+D` được chuyển nguyên vẹn tới máy chủ;
 copy/paste dùng `Ctrl+Shift+C`/`Ctrl+Shift+V`; tìm trong scrollback dùng `Ctrl+F`.
 
@@ -70,8 +70,9 @@ QWebEngineView + xterm.js. Dependency và chi phí đóng gói Chromium vốn đ
 | SSH private key             |      Bắt buộc |           Bắt buộc | Ed25519 loopback                                         |
 | SSH Agent                   |    Nếu hỗ trợ |         Nếu hỗ trợ | unit test adapter; thủ công với agent thật               |
 | Terminal tương tác          |      Bắt buộc |           Bắt buộc | PTY/input/resize/UTF-8 tự động; app full-screen thủ công |
+| Terminal cục bộ             |      Bắt buộc |           Bắt buộc | node-pty thật; UI lifecycle trên Windows                 |
 | Split terminal 1–4 pane     |      Bắt buộc |           Bắt buộc | UI/lifecycle test; cần thử resize trên máy thật          |
-| Dashboard Linux            |      Bắt buộc |           Bắt buộc | Parser unit test; cần thử nhiều distro                   |
+| Dashboard Linux             |      Bắt buộc |           Bắt buộc | Parser unit test; cần thử nhiều distro                   |
 | SFTP upload/download        |      Bắt buộc |           Bắt buộc | Mock integration đạt; cần test máy Ubuntu thật           |
 | Jump Host                   |      Bắt buộc |           Bắt buộc | Loopback integration đạt                                 |
 | Port forwarding             |      Bắt buộc |           Bắt buộc | Mock TCP integration đạt; cần test máy thật              |
@@ -87,18 +88,18 @@ QWebEngineView + xterm.js. Dependency và chi phí đóng gói Chromium vốn đ
 | SSH password/key/passphrase | Có                              | Có                        | Cần xác nhận thực tế trên Ubuntu                        | Chạy CI và checklist trên máy Ubuntu                      | Password/key test thực tế trên Windows; Ubuntu chờ CI/máy thật |
 | SSH Agent                   | Named pipe hoặc `SSH_AUTH_SOCK` | `SSH_AUTH_SOCK`           | Availability tùy dịch vụ/session desktop                | Fallback chọn key đã có                                   | Unit test adapter; chưa test agent thật                        |
 | Terminal xterm.js           | Có                              | Có                        | Chưa tự động hóa `vim/top/less` và IME Linux thật       | Test thủ công full-screen, clipboard, GNOME/KDE           | PTY/resize/UTF-8/UI test trên Windows                          |
-| Split terminal              | Có, tối đa 4 pane               | Có, tối đa 4 pane         | Cần thử compositor/DPI Ubuntu thật                      | Grid responsive, PTY resize từng pane                     | UI/source test Windows                                        |
-| Dashboard Linux             | Có qua SSH                      | Có qua SSH                | Remote Windows/BSD chưa hỗ trợ                          | Fixed read-only probe `/proc` + `df`, timeout/output cap  | Parser/collector unit test đạt                                |
+| Split terminal              | Có, tối đa 4 pane               | Có, tối đa 4 pane         | Cần thử compositor/DPI Ubuntu thật                      | Grid responsive, PTY resize từng pane                     | UI/source test Windows                                         |
+| Dashboard Linux             | Có qua SSH                      | Có qua SSH                | Remote Windows/BSD chưa hỗ trợ                          | Fixed read-only probe `/proc` + `df`, timeout/output cap  | Parser/collector unit test đạt                                 |
 | Phím tắt                    | Có                              | Có                        | Clipboard phụ thuộc quyền clipboard desktop             | Kiểm thủ công GNOME/KDE; giữ Ctrl+C/Ctrl+D cho PTY        | Source + UI/IME test                                           |
 | Theme/font/DPI              | Có                              | Có                        | Frameless window/compositor và scaling cần máy thật     | Test 100/125/150/200%, GNOME Wayland/X11, KDE             | Theme test Windows; Ubuntu chờ CI/máy thật                     |
 | System tray/notification    | Không                           | Không                     | Chưa có tính năng; không ảnh hưởng startup              | Chỉ triển khai khi có yêu cầu sản phẩm                    | Rà source                                                      |
 | SFTP/quyền remote           | Có                              | Có                        | Chưa kiểm máy Ubuntu thật/drag-drop/quick edit          | POSIX scope guard, CRUD, transfer, chmod                  | Unit/mock integration đạt                                      |
 | Jump Host/ProxyJump         | Có                              | Có                        | Cần kiểm máy Ubuntu thật                                | Một tầng qua `forwardOut`, host-key verification từng hop | Loopback integration đạt                                       |
 | Port forwarding             | Có                              | Có                        | Cần kiểm firewall/IPv6 trên máy thật                    | Local/remote/dynamic loopback-only và teardown theo phiên | Mock TCP integration đạt                                       |
-| Shell cục bộ                | Không dùng                      | Không dùng                | Không có chức năng chạy local command                   | Giữ tách biệt khỏi remote PTY                             | Rà source                                                      |
+| Shell cục bộ                | PowerShell                      | `$SHELL` hoặc `/bin/sh`   | Cần thử thủ công GNOME/KDE                              | Dùng chung xterm/tab/pane/log; tắt SFTP/tunnel/dashboard  | PTY + UI test Windows; Ubuntu chờ CI/máy thật                  |
 | Storage/migration           | Vault JSON mã hóa               | Vault JSON mã hóa         | Chưa kiểm restore chéo trên Ubuntu thật                 | Backup mã hóa schema v4, import dedupe                    | Round-trip test đạt                                            |
 | Background/teardown         | Event-driven                    | Event-driven              | Cần soak test khi đóng trong lúc đang kết nối           | Theo dõi mọi client/stream, disconnect ở lock/quit        | Unit/integration test Windows                                  |
-| Đóng gói                    | NSIS + portable                 | AppImage + deb            | Chưa ký số; icon riêng là tuỳ chọn, không bật mặc định  | Code signing Windows, kiểm install sạch                   | NSIS + portable build đạt trên máy hiện tại (v1.1.0)          |
+| Đóng gói                    | NSIS + portable                 | AppImage + deb            | Chưa ký số; icon riêng là tuỳ chọn, không bật mặc định  | Code signing Windows, kiểm install sạch                   | NSIS + portable build đạt trên máy hiện tại (v1.1.0)           |
 
 Jump Host và ba chế độ Port Forwarding đã đạt kiểm thử loopback; chưa được coi là đã xác minh
 đa nền tảng cho tới khi chạy trên máy thật của cả Windows và Ubuntu.
@@ -137,8 +138,8 @@ Jump Host và ba chế độ Port Forwarding đã đạt kiểm thử loopback; 
      thiết kế khi không có window manager.
   5. electron-builder tự publish lên GitHub Releases khi thấy biến môi trường CI rồi chết
      vì không có `GH_TOKEN` — cần `--publish never`.
-  Ngoài ra `package.json` thiếu `homepage` và `author.email` nên gói `.deb` không đóng
-  được; đây là lỗi thật của cấu hình, không phải của môi trường CI.
+     Ngoài ra `package.json` thiếu `homepage` và `author.email` nên gói `.deb` không đóng
+     được; đây là lỗi thật của cấu hình, không phải của môi trường CI.
 - Cảnh báo còn lại trên CI: `actions/checkout@v4`, `setup-node@v4` và `upload-artifact@v4`
   chạy trên Node 20 đã hết hạn hỗ trợ, GitHub đang ép chúng sang Node 24. Chưa chặn gì,
   nhưng nên nâng lên `@v5` trước khi GitHub gỡ hẳn.

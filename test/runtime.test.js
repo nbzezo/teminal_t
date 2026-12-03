@@ -12,7 +12,7 @@ const { EventEmitter } = require('events');
 const { SessionLogs } = require('../src/main/session-logs');
 const { OutputPump } = require('../src/main/output-pump');
 const { readWindowState, writeWindowState } = require('../src/main/window-state');
-const { readParams, SCRYPT_PARAMS } = require('../src/main/crypto');
+const { readParams, SCRYPT_PARAMS, MAX_SCRYPT_MEMORY, MAX_SCRYPT_WORK } = require('../src/main/crypto');
 const { DiagnosticLog } = require('../src/main/diagnostics');
 
 let passed = 0;
@@ -64,11 +64,50 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.match(failures[0].message, /ENOSPC/);
   assert.strictEqual(guarded.has('s2'), false);
   assert.strictEqual(broken.destroyed, true);
-  ok("lỗi ghi giữa chừng được báo về ứng dụng thay vì giết main process");
+  ok('lỗi ghi giữa chừng được báo về ứng dụng thay vì giết main process');
 
   guarded.write('s2', 'du lieu sau khi hong');
   assert.strictEqual(failures.length, 1);
   ok('ghi tiếp sau khi stream hỏng là thao tác im lặng, không lỗi thêm');
+
+  const slow = Object.assign(new EventEmitter(), {
+    destroyed: false,
+    write() {
+      return false;
+    },
+    end() {},
+    destroy() {
+      this.destroyed = true;
+    },
+  });
+  const backpressured = new SessionLogs(
+    () => {},
+    () => slow,
+  );
+  backpressured.start('s3', path.join(tmpDir, 'slow.log'));
+  let drained = false;
+  assert.strictEqual(
+    backpressured.write('s3', 'nhiều dữ liệu', () => {
+      drained = true;
+    }),
+    false,
+  );
+  slow.emit('drain');
+  assert.strictEqual(drained, true);
+  backpressured.stop('s3');
+  ok('ghi log báo backpressure và báo lại khi ổ đĩa sẵn sàng');
+
+  for (const event of ['error', 'finish', 'close']) {
+    slow.destroyed = false;
+    backpressured.start('s3', path.join(tmpDir, 'slow.log'));
+    let resumed = 0;
+    backpressured.write('s3', 'pending', () => { resumed += 1; });
+    slow.emit(event, new Error('ENOSPC'));
+    slow.emit('drain');
+    assert.strictEqual(resumed, 1);
+    backpressured.stop('s3');
+  }
+  ok('lỗi hoặc dừng ghi log giải phóng backpressure đúng một lần');
 
   /* --------------------------------------------------------------- pump ---- */
 
@@ -125,7 +164,13 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   });
   ok('chưa có file thì dùng kích thước mặc định');
 
-  writeWindowState(statePath, { width: 1000, height: 700, x: 120, y: 80, maximized: true });
+  writeWindowState(statePath, {
+    width: 1000,
+    height: 700,
+    x: 120,
+    y: 80,
+    maximized: true,
+  });
   const restored = readWindowState(statePath, displays);
   assert.strictEqual(restored.width, 1000);
   assert.strictEqual(restored.height, 700);
@@ -133,14 +178,26 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.strictEqual(restored.maximized, true);
   ok('kích thước, vị trí và trạng thái phóng to được nhớ lại');
 
-  writeWindowState(statePath, { width: 100, height: 50, x: 0, y: 0, maximized: false });
+  writeWindowState(statePath, {
+    width: 100,
+    height: 50,
+    x: 0,
+    y: 0,
+    maximized: false,
+  });
   const clamped = readWindowState(statePath, displays);
   assert.strictEqual(clamped.width, 900);
   assert.strictEqual(clamped.height, 560);
   ok('kích thước nhỏ hơn mức tối thiểu bị kẹp lại');
 
   // Màn hình phụ đã rút ra: toạ độ cũ nằm ngoài mọi vùng nhìn thấy được.
-  writeWindowState(statePath, { width: 1000, height: 700, x: 4000, y: 2200, maximized: false });
+  writeWindowState(statePath, {
+    width: 1000,
+    height: 700,
+    x: 4000,
+    y: 2200,
+    maximized: false,
+  });
   const offscreen = readWindowState(statePath, displays);
   assert.strictEqual(offscreen.x, undefined);
   assert.strictEqual(offscreen.y, undefined);
@@ -160,10 +217,20 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.ok(older.maxmem >= 256 * 16384 * 8);
   ok('tham số KDF của kho cũ được đọc lại nguyên vẹn kèm maxmem đủ dùng');
 
-  for (const bad of [{ N: 3000, r: 8, p: 1 }, { N: 32768, r: 0, p: 1 }, { N: 32768, r: 8, p: 99 }]) {
+  for (const bad of [
+    { N: 3000, r: 8, p: 1 },
+    { N: 32768, r: 0, p: 1 },
+    { N: 32768, r: 8, p: 99 },
+  ]) {
     assert.throws(() => readParams(bad), /Tham số mã hoá/);
   }
   ok('tham số KDF vô lý bị từ chối thay vì âm thầm dẫn xuất sai khoá');
+
+  assert.throws(() => readParams({ N: 1048576, r: 32, p: 1 }), /Tham số mã hoá/);
+  assert.throws(() => readParams({ N: 1048576, r: 1, p: 16 }), /Tham số mã hoá/);
+  assert.ok(128 * SCRYPT_PARAMS.N * SCRYPT_PARAMS.r <= MAX_SCRYPT_MEMORY);
+  assert.ok(SCRYPT_PARAMS.N * SCRYPT_PARAMS.r * SCRYPT_PARAMS.p <= MAX_SCRYPT_WORK);
+  ok('tham số KDF bị chặn trước khi có thể dùng quá nhiều RAM hoặc CPU');
 
   /* -------------------------------------------------------- chẩn đoán ---- */
 

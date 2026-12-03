@@ -421,7 +421,10 @@ class Vault {
     }
     // Pane của kết nối vừa xoá phải biến mất khỏi tab đã lưu; tab rỗng thì bỏ hẳn.
     this.data.workspace.tabs = this.data.workspace.tabs
-      .map((tab) => ({ ...tab, connections: tab.connections.filter((item) => item !== id) }))
+      .map((tab) => ({
+        ...tab,
+        connections: tab.connections.filter((item) => item !== id),
+      }))
       .filter((tab) => tab.connections.length > 0);
     this._persist();
     return { removed: before !== this.data.connections.length, detached };
@@ -442,7 +445,10 @@ class Vault {
     };
     // Tunnel phải có ID riêng, nếu không hai kết nối sẽ tranh nhau cùng một
     // registry và bản sao không bật được tunnel khi bản gốc đang bật.
-    copy.tunnels = (copy.tunnels || []).map((tunnel) => ({ ...tunnel, id: crypto.randomUUID() }));
+    copy.tunnels = (copy.tunnels || []).map((tunnel) => ({
+      ...tunnel,
+      id: crypto.randomUUID(),
+    }));
     this.data.connections.push(copy);
     this._persist();
     return this._safe(copy);
@@ -579,14 +585,23 @@ class Vault {
   /** Các tab của lần chạy trước: tên công việc, hướng chia và từng pane. */
   getWorkspace() {
     this._assertUnlocked();
-    return { tabs: this.data.workspace.tabs.map((tab) => ({ ...tab, connections: [...tab.connections] })) };
+    return {
+      tabs: this.data.workspace.tabs.map((tab) => ({
+        ...tab,
+        connections: [...tab.connections],
+      })),
+    };
   }
 
   saveWorkspace(input) {
     this._assertUnlocked();
     const known = new Set(this.data.connections.map((conn) => conn.id));
+    known.add('local');
     this.data.workspace.tabs = normalizeWorkspaceTabs(input)
-      .map((tab) => ({ ...tab, connections: tab.connections.filter((id) => known.has(id)) }))
+      .map((tab) => ({
+        ...tab,
+        connections: tab.connections.filter((id) => known.has(id)),
+      }))
       .filter((tab) => tab.connections.length > 0);
     this._persist();
     return this.getWorkspace();
@@ -751,8 +766,8 @@ class Vault {
       const key = rawKey.toLowerCase();
       const value = rest.join(' ').replace(/^=/, '').trim();
       if (key === 'host') {
-        current = { alias: value, fields: {} };
-        entries.push(current);
+        current = { fields: {} };
+        for (const alias of value.split(/\s+/).filter(Boolean)) entries.push({ alias, fields: current.fields });
       } else if (current) {
         current.fields[key] = value;
       }
@@ -793,11 +808,18 @@ class Vault {
         importedByAlias.set(alias, saved.id);
         // ProxyJump chỉ giải được sau khi mọi alias đã có ID.
         const jump = (fields.proxyjump || '').split(',')[0].trim();
-        if (jump) proxyJumps.push({ id: saved.id, alias: jump.replace(/^[^@]*@/, '').replace(/:\d+$/, '') });
+        if (jump)
+          proxyJumps.push({
+            id: saved.id,
+            alias: jump.replace(/^[^@]*@/, '').replace(/:\d+$/, ''),
+          });
         added += 1;
       } catch (err) {
         skipped += 1;
-        errors.push({ alias, message: err && err.message ? String(err.message) : 'Không hợp lệ' });
+        errors.push({
+          alias,
+          message: err && err.message ? String(err.message) : 'Không hợp lệ',
+        });
       }
     }
 

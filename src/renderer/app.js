@@ -40,6 +40,7 @@ import {
   openTmuxSessions,
   refreshDashboard,
   stopDashboardTimer,
+  openLocalSession,
 } from './sessions.js';
 import { initSnippets, renderSnippets, openSnippetModal } from './snippets.js';
 import { initPalette, openPalette } from './palette.js';
@@ -53,6 +54,7 @@ import { initSettings, openSettings } from './settings.js';
 
 function paintToolbarIcons() {
   setButtonIcon('btn-new', 'plus');
+  setButtonIcon('btn-local', 'terminal');
   setButtonIcon('btn-terminal-copy', 'copy');
   setButtonIcon('btn-terminal-paste', 'paste');
   setButtonIcon('btn-split-v', 'splitVertical');
@@ -210,7 +212,8 @@ function onKeydown(event) {
     openPalette();
   } else if (ctrl && event.key.toLowerCase() === 'n') {
     event.preventDefault();
-    openConnectionModal(null);
+    if (event.shiftKey) openLocalSession();
+    else openConnectionModal(null);
   } else if (ctrl && event.key.toLowerCase() === 'l') {
     event.preventDefault();
     lockVault();
@@ -245,6 +248,7 @@ function initShell() {
   bridge.app.onNotice((notice) => setStatus(notice.message, notice.kind));
 
   $('btn-new').addEventListener('click', () => openConnectionModal(null));
+  $('btn-local').addEventListener('click', openLocalSession);
   $('btn-new-snippet').addEventListener('click', () => openSnippetModal(null));
   $('btn-lock').addEventListener('click', lockVault);
   $('btn-settings').addEventListener('click', openSettings);

@@ -51,7 +51,7 @@ app.whenReady().then(async () => {
     // Năm tính năng từng chết im lặng vì gọi nó. Chặn ở cả hai đầu: xác nhận
     // Electron thật sự ném lỗi, và không còn chỗ nào trong renderer gọi tới.
     const promptSupport = await run(
-      `(() => { try { window.prompt('a','b'); return 'HO_TRO'; } catch (e) { return 'NEM_LOI'; } })()`
+      `(() => { try { window.prompt('a','b'); return 'HO_TRO'; } catch (e) { return 'NEM_LOI'; } })()`,
     );
     check('Electron vẫn không hỗ trợ window.prompt', promptSupport === 'NEM_LOI', promptSupport);
 
@@ -75,18 +75,30 @@ app.whenReady().then(async () => {
       fitAddon: typeof FitAddon?.FitAddon,
       xtermCss: !!document.querySelector('link[href*="xterm.css"]')
     })`);
-    check('preload lộ đúng window.api', env.api === 'object' && env.vaultApi === 'function' && env.sshApi === 'function', env);
+    check(
+      'preload lộ đúng window.api',
+      env.api === 'object' && env.vaultApi === 'function' && env.sshApi === 'function',
+      env,
+    );
     check('preload chỉ expose dashboard metrics chuyên biệt', env.metricsApi === 'function', env);
     check('preload expose clipboard native có giới hạn', env.clipboardApi === 'function', env);
     check('renderer KHÔNG chạm được vào Node', env.nodeLeak === 'undefined' && env.processLeak === 'undefined', env);
-    check('xterm + addon-fit nạp được từ node_modules', env.terminal === 'function' && env.fitAddon === 'function' && env.xtermCss, env);
+    check(
+      'xterm + addon-fit nạp được từ node_modules',
+      env.terminal === 'function' && env.fitAddon === 'function' && env.xtermCss,
+      env,
+    );
     const advancedControls = await run(`({
       splitVertical: !!document.getElementById('btn-split-v'),
       splitHorizontal: !!document.getElementById('btn-split-h'),
       dashboard: !!document.getElementById('btn-dashboard'),
       dashboardModal: !!document.getElementById('dashboard-modal')
     })`);
-    check('giao diện có điều khiển split nhiều pane và dashboard', Object.values(advancedControls).every(Boolean), advancedControls);
+    check(
+      'giao diện có điều khiển split nhiều pane và dashboard',
+      Object.values(advancedControls).every(Boolean),
+      advancedControls,
+    );
     const windowHitRegions = await run(`(() => {
       const controls = document.querySelector('.window-controls');
       const lockDrag = document.querySelector('.lock-drag');
@@ -190,7 +202,11 @@ app.whenReady().then(async () => {
       confirmShown: !document.getElementById('lock-password-confirm').hidden,
       submit: document.getElementById('lock-submit').textContent
     })`);
-    check('vault trống thì hiện màn hình "Tạo kho"', lock.visible && lock.title.includes('Tạo kho') && lock.confirmShown, lock);
+    check(
+      'vault trống thì hiện màn hình "Tạo kho"',
+      lock.visible && lock.title.includes('Tạo kho') && lock.confirmShown,
+      lock,
+    );
 
     // --- 3. Từ chối mật khẩu không khớp ---
     await run(`(() => {
@@ -203,7 +219,11 @@ app.whenReady().then(async () => {
       err: document.getElementById('lock-error').textContent,
       stillLocked: !document.getElementById('lock-screen').hidden
     })`);
-    check('hai mật khẩu không khớp thì báo lỗi và vẫn khoá', mismatch.stillLocked && mismatch.err.includes('không khớp'), mismatch);
+    check(
+      'hai mật khẩu không khớp thì báo lỗi và vẫn khoá',
+      mismatch.stillLocked && mismatch.err.includes('không khớp'),
+      mismatch,
+    );
 
     // --- 4. Tạo kho thành công ---
     await run(`(() => {
@@ -264,7 +284,11 @@ app.whenReady().then(async () => {
     })`);
     check('lưu xong thì đóng form', added.modalClosed, added);
     check('kết nối mới hiện trong danh sách', added.names.includes('Máy thử nghiệm'), added.names);
-    check('hiện đúng user@host:port', added.subs.some(s => s.includes('deploy@example.internal:2222')), added.subs);
+    check(
+      'hiện đúng user@host:port',
+      added.subs.some((s) => s.includes('deploy@example.internal:2222')),
+      added.subs,
+    );
     check('gom nhóm theo trường Nhóm', added.groups.includes('Staging'), added.groups);
 
     // --- 5b. Hộp nhập liệu thay cho window.prompt ---
@@ -347,7 +371,11 @@ app.whenReady().then(async () => {
       hosts: [...document.querySelectorAll('.palette-item .p-host')].map(n => n.textContent)
     })`);
     check('Ctrl+K mở bảng tìm nhanh kèm danh sách', palette.open && palette.items.includes('Máy thử nghiệm'), palette);
-    check('bảng tìm nhanh hiện user@host', palette.hosts.some(h => h.includes('deploy@example.internal')), palette.hosts);
+    check(
+      'bảng tìm nhanh hiện user@host',
+      palette.hosts.some((h) => h.includes('deploy@example.internal')),
+      palette.hosts,
+    );
 
     await run(`document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}))`);
     await wait(200);
@@ -366,7 +394,11 @@ app.whenReady().then(async () => {
       chips: [...document.querySelectorAll('.snippet-chip')].map(c => c.textContent),
       status: document.getElementById('status-text').textContent
     })`);
-    check('lưu được lệnh nhanh và hiện thành chip', snippets.closed && snippets.chips.some(c => c.includes('Xem tiến trình')), snippets);
+    check(
+      'lưu được lệnh nhanh và hiện thành chip',
+      snippets.closed && snippets.chips.some((c) => c.includes('Xem tiến trình')),
+      snippets,
+    );
 
     // --- 10. Bấm lệnh nhanh khi chưa có phiên ---
     await run(`document.querySelector('.snippet-chip .chip-name').click()`);
@@ -383,7 +415,11 @@ app.whenReady().then(async () => {
       title: document.getElementById('lock-title').textContent,
       submit: document.getElementById('lock-submit').textContent
     })`);
-    check('khoá lại quay về màn hình mở khoá', relocked.locked && relocked.appHidden && relocked.title.includes('Mở kho'), relocked);
+    check(
+      'khoá lại quay về màn hình mở khoá',
+      relocked.locked && relocked.appHidden && relocked.title.includes('Mở kho'),
+      relocked,
+    );
 
     // --- 12. Mở khoá sai / đúng ---
     await run(`(() => {
@@ -395,7 +431,11 @@ app.whenReady().then(async () => {
       err: document.getElementById('lock-error').textContent,
       stillLocked: !document.getElementById('lock-screen').hidden
     })`);
-    check('sai master password thì không mở được', badUnlock.stillLocked && badUnlock.err.includes('Sai master password'), badUnlock);
+    check(
+      'sai master password thì không mở được',
+      badUnlock.stillLocked && badUnlock.err.includes('Sai master password'),
+      badUnlock,
+    );
 
     await run(`(() => {
       document.getElementById('lock-password').value = 'test-password-123';
@@ -407,7 +447,11 @@ app.whenReady().then(async () => {
       names: [...document.querySelectorAll('.conn-name')].map(n => n.textContent),
       chips: [...document.querySelectorAll('.snippet-chip')].map(c => c.textContent)
     })`);
-    check('mở khoá đúng thì dữ liệu còn nguyên', goodUnlock.appShown && goodUnlock.names.includes('Máy thử nghiệm') && goodUnlock.chips.length === 1, goodUnlock);
+    check(
+      'mở khoá đúng thì dữ liệu còn nguyên',
+      goodUnlock.appShown && goodUnlock.names.includes('Máy thử nghiệm') && goodUnlock.chips.length === 1,
+      goodUnlock,
+    );
 
     // --- 13. Mở phiên tới host không tồn tại: phải báo lỗi, không treo ---
     await run(`document.querySelector('.conn-item').click()`);
@@ -418,8 +462,16 @@ app.whenReady().then(async () => {
       status: document.getElementById('status-text').textContent,
       hasTermCanvas: !!document.querySelector('.term-pane .xterm')
     })`);
-    check('mở phiên tạo ra tab và khung terminal', session.tabs === 1 && session.emptyHidden && session.hasTermCanvas, session);
-    check('host không tồn tại thì báo lỗi trên statusbar', /không|thất bại|ENOTFOUND|getaddrinfo|timed out|Error/i.test(session.status), session.status);
+    check(
+      'mở phiên tạo ra tab và khung terminal',
+      session.tabs === 1 && session.emptyHidden && session.hasTermCanvas,
+      session,
+    );
+    check(
+      'host không tồn tại thì báo lỗi trên statusbar',
+      /không|thất bại|ENOTFOUND|getaddrinfo|timed out|Error/i.test(session.status),
+      session.status,
+    );
 
     // --- 13b. Thanh tìm trong terminal (thay cho prompt đã hỏng) ---
     await run(`document.dispatchEvent(new KeyboardEvent('keydown', {key:'f', ctrlKey:true, bubbles:true}))`);
@@ -569,6 +621,88 @@ app.whenReady().then(async () => {
     })()`);
     await wait(400);
 
+    // --- 13e. Terminal cục bộ dùng chung tab/pane/xterm nhưng không cần SSH ---
+    const localSessionId = await run(`(async () => {
+      const sessions = await import('./sessions.js');
+      return sessions.openLocalSession();
+    })()`);
+    await wait(1200);
+    const localOpened = await run(`(async () => {
+      const core = await import('./core.js');
+      const session = core.state.sessions.get(${JSON.stringify(localSessionId)});
+      session.pane.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }));
+      const contextItems = [...document.querySelectorAll('.context-item')];
+      const tmuxItem = contextItems.find(item => item.textContent.includes('Phiên trên máy chủ'));
+      const duplicateItem = contextItems.find(item => item.textContent.includes('Nhân bản terminal cục bộ'));
+      core.closeContextMenu();
+      return {
+        exists: !!session,
+        local: !!(session && session.local),
+        status: session && session.status,
+        title: document.getElementById('hb-title').textContent,
+        remoteToolsDisabled: ['btn-dashboard','btn-tmux','btn-sftp','btn-tunnels'].every(
+          id => document.getElementById(id).disabled
+        ),
+        remoteContextDisabled: !!(tmuxItem && tmuxItem.disabled),
+        localDuplicateEnabled: !!(duplicateItem && !duplicateItem.disabled)
+      };
+    })()`);
+    check(
+      'terminal cục bộ mở trong xterm và tắt công cụ chỉ dành cho SSH',
+      localOpened.exists &&
+        localOpened.local &&
+        localOpened.status === 'connected' &&
+        localOpened.title.includes('cục bộ') &&
+        localOpened.remoteToolsDisabled &&
+        localOpened.remoteContextDisabled &&
+        localOpened.localDuplicateEnabled,
+      localOpened,
+    );
+
+    await run(`(async () => {
+      const core = await import('./core.js');
+      core.bridge.local.input(
+        ${JSON.stringify(localSessionId)},
+        ${JSON.stringify(process.platform === 'win32' ? "Write-Output 'ELECTRON_LOCAL_OK'\r" : "printf 'ELECTRON_LOCAL_OK\\n'\n")}
+      );
+    })()`);
+    await wait(1200);
+    const expectedLocalCommand = process.platform === 'win32' ? 'Write-Output' : 'printf';
+    const localOutput = await run(`(async () => {
+      const core = await import('./core.js');
+      const term = core.state.sessions.get(${JSON.stringify(localSessionId)}).term;
+      const lines = [];
+      for (let i = 0; i < term.buffer.active.length; i += 1) {
+        const line = term.buffer.active.getLine(i);
+        if (line) lines.push(line.translateToString(true));
+      }
+      return {
+        text: lines.join('\\n'),
+        commandLine: lines.findIndex(line => line.includes(${JSON.stringify(expectedLocalCommand)})),
+        hasSyntheticBanner: lines.some(line => line.includes('Đang mở shell'))
+      };
+    })()`);
+    check(
+      'lệnh đầu tiên nằm đúng dòng prompt, không ghi đè banner giả',
+      localOutput.text.includes('ELECTRON_LOCAL_OK') &&
+        localOutput.commandLine === 0 &&
+        !localOutput.hasSyntheticBanner,
+      localOutput,
+    );
+
+    await run(`(async () => {
+      const sessions = await import('./sessions.js');
+      sessions.closeSession(${JSON.stringify(localSessionId)}, true);
+    })()`);
+    await wait(300);
+    check(
+      'đóng pane cục bộ dọn session',
+      await run(`(async () => {
+      const core = await import('./core.js');
+      return !core.state.sessions.has(${JSON.stringify(localSessionId)});
+    })()`),
+    );
+
     // --- 14. Điều khiển cửa sổ gọi đúng BrowserWindow ---
     // isMaximized()/isMinimized() phản ánh trạng thái do window manager quản lý.
     // CI chạy dưới xvfb, vốn không có window manager nào, nên ở đó cửa sổ không
@@ -587,11 +721,7 @@ app.whenReady().then(async () => {
 
     await run(`document.getElementById('wc-max').click()`);
     await wait(300);
-    check(
-      'nút phóng to gọi tới BrowserWindow',
-      windowCalls.maximize + windowCalls.unmaximize === 1,
-      windowCalls,
-    );
+    check('nút phóng to gọi tới BrowserWindow', windowCalls.maximize + windowCalls.unmaximize === 1, windowCalls);
     if (hasWindowManager) check('cửa sổ thật sự phóng to', win.isMaximized());
 
     await run(`document.getElementById('wc-max').click()`);
@@ -629,7 +759,9 @@ app.whenReady().then(async () => {
   } finally {
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch { /* thu muc tam co the da bi xoa */ }
+    } catch {
+      /* thu muc tam co the da bi xoa */
+    }
     app.exit(failed === 0 ? 0 : 1);
   }
 });

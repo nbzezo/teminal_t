@@ -80,7 +80,12 @@ function buildTmuxCommand(tmux, defaultDirectory) {
   const directory = defaultDirectory && defaultDirectory.trim() ? defaultDirectory.trim() : '';
   const create = directory
     ? // Thư mục đã bị xoá trên máy chủ thì vẫn phải mở được phiên.
-      'tmux -u new-session -d -s ' + name + ' -c ' + shellQuote(directory) + ' 2>/dev/null || tmux -u new-session -d -s ' + name
+      'tmux -u new-session -d -s ' +
+      name +
+      ' -c ' +
+      shellQuote(directory) +
+      ' 2>/dev/null || tmux -u new-session -d -s ' +
+      name
     : 'tmux -u new-session -d -s ' + name;
 
   const parts = ['tmux -u has-session -t ' + target + ' 2>/dev/null || ' + create];
@@ -89,7 +94,9 @@ function buildTmuxCommand(tmux, defaultDirectory) {
   if (tmux.mouse) parts.push('tmux -u set-option -t ' + optionTarget + ' mouse on 2>/dev/null');
   if (tmux.hideStatus) parts.push('tmux -u set-option -t ' + optionTarget + ' status off 2>/dev/null');
   if (tmux.historyLimit) {
-    parts.push('tmux -u set-option -t ' + optionTarget + ' history-limit ' + Number(tmux.historyLimit) + ' 2>/dev/null');
+    parts.push(
+      'tmux -u set-option -t ' + optionTarget + ' history-limit ' + Number(tmux.historyLimit) + ' 2>/dev/null',
+    );
   }
   parts.push('exec tmux -u attach-session -t ' + target);
   return parts.join('; ');
@@ -108,6 +115,7 @@ class KnownHosts {
   constructor(filePath) {
     this.filePath = filePath;
     this.map = {};
+    this.loadError = null;
     try {
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid');
@@ -116,16 +124,25 @@ class KnownHosts {
           ([key, value]) => typeof key === 'string' && key.length <= 320 && /^SHA256:[A-Za-z0-9+/]{20,}$/.test(value),
         ),
       );
-    } catch {
+    } catch (err) {
       this.map = {};
+      if (!err || err.code !== 'ENOENT') {
+        this.loadError = new Error('File known_hosts bị hỏng; hãy khôi phục hoặc xoá file sau khi kiểm tra');
+      }
     }
   }
 
+  assertValid() {
+    if (this.loadError) throw this.loadError;
+  }
+
   get(hostKey) {
+    this.assertValid();
     return this.map[hostKey] || null;
   }
 
   set(hostKey, fp) {
+    this.assertValid();
     if (typeof hostKey !== 'string' || hostKey.length > 320) throw new Error('Host key ID không hợp lệ');
     if (!/^SHA256:[A-Za-z0-9+/]{20,}$/.test(fp)) throw new Error('Fingerprint không hợp lệ');
     this.map[hostKey] = fp;
@@ -133,6 +150,7 @@ class KnownHosts {
   }
 
   forget(hostKey) {
+    this.assertValid();
     delete this.map[hostKey];
     this._write();
   }
@@ -145,6 +163,7 @@ class KnownHosts {
   }
 
   list() {
+    this.assertValid();
     return Object.entries(this.map)
       .map(([host, fp]) => ({ host, fingerprint: fp }))
       .sort((a, b) => a.host.localeCompare(b.host));
@@ -209,7 +228,10 @@ class SshManager {
     const entry = this.sessions.get(sessionId);
     if (!entry || entry.finished) return;
     entry.finished = true;
-    entry.handlers.onStatus({ state: 'error', message: safeErrorMessage({ message }) });
+    entry.handlers.onStatus({
+      state: 'error',
+      message: safeErrorMessage({ message }),
+    });
     this._cleanup(sessionId);
     entry.handlers.onClose();
   }
@@ -257,16 +279,21 @@ class SshManager {
         state: 'connected',
         message: 'Đã kết nối ' + conn.username + '@' + conn.host,
       });
-      this._openShell(host, sessionId, entry, size, { runOnConnect: true, tmux: conn.tmux }).catch((err) =>
-        this._fail(sessionId, safeErrorMessage(err)),
-      );
+      this._openShell(host, sessionId, entry, size, {
+        runOnConnect: true,
+        tmux: conn.tmux,
+      }).catch((err) => this._fail(sessionId, safeErrorMessage(err)));
     });
 
     client.on('error', (err) => this._failHost(host, safeErrorMessage(err)));
     client.on('end', () => {
       for (const id of [...host.refs]) {
         const item = this.sessions.get(id);
-        if (item && !item.finished) item.handlers.onStatus({ state: 'ended', message: 'Máy chủ đã ngắt kết nối' });
+        if (item && !item.finished)
+          item.handlers.onStatus({
+            state: 'ended',
+            message: 'Máy chủ đã ngắt kết nối',
+          });
       }
     });
     client.on('tcp connection', (info, accept, reject) => {
@@ -365,9 +392,10 @@ class SshManager {
       message: 'Đã mở pane mới trên ' + host.conn.username + '@' + host.conn.host,
     });
     // Lệnh tự động chỉ chạy một lần cho cả kết nối, không lặp ở mỗi pane.
-    this._openShell(host, sessionId, entry, clampTerminalSize(size), { runOnConnect: false, tmux }).catch((err) =>
-      this._fail(sessionId, safeErrorMessage(err)),
-    );
+    this._openShell(host, sessionId, entry, clampTerminalSize(size), {
+      runOnConnect: false,
+      tmux,
+    }).catch((err) => this._fail(sessionId, safeErrorMessage(err)));
     return { sessionId, hostId: host.id };
   }
 
@@ -985,4 +1013,10 @@ class SshManager {
   }
 }
 
-module.exports = { SshManager, KnownHosts, detectAgent, buildTmuxCommand, parseTmuxProbe };
+module.exports = {
+  SshManager,
+  KnownHosts,
+  detectAgent,
+  buildTmuxCommand,
+  parseTmuxProbe,
+};

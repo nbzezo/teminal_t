@@ -18,6 +18,7 @@ const windows = createPlatform('win32', {
   existsSync: (candidate) => candidate === OPENSSH_AGENT_PIPE,
 });
 assert.strictEqual(windows.id, 'win32');
+assert.strictEqual(windows.localShell().file, 'powershell.exe');
 assert.strictEqual(windows.detectSshAgent(), OPENSSH_AGENT_PIPE);
 ok('Windows phát hiện named pipe của OpenSSH Agent');
 
@@ -35,6 +36,7 @@ const linux = createPlatform('linux', {
   homedir: () => linuxHome,
 });
 assert.strictEqual(linux.id, 'linux');
+assert.strictEqual(linux.localShell().file, '/bin/sh');
 assert.strictEqual(linux.detectSshAgent(), '/run/user/1000/keyring/ssh');
 assert.strictEqual(linux.sshConfigPath(), path.join(linuxHome, '.ssh', 'config'));
 ok('Linux dùng SSH_AUTH_SOCK và đường dẫn config theo home');
@@ -44,7 +46,10 @@ assert.strictEqual(linux.expandLocalPath('~\\.ssh\\khóa có dấu'), path.join(
 assert.strictEqual(linux.expandLocalPath('"/tmp/key có khoảng trắng"'), '/tmp/key có khoảng trắng');
 ok('mở rộng đường dẫn home, Unicode, khoảng trắng và hai kiểu separator');
 
-const unknown = createPlatform('freebsd', { env: {}, homedir: () => '/home/test' });
+const unknown = createPlatform('freebsd', {
+  env: {},
+  homedir: () => '/home/test',
+});
 assert.strictEqual(unknown.id, 'unknown');
 assert.strictEqual(unknown.detectSshAgent(), null);
 ok('nền tảng ngoài phạm vi dùng fallback an toàn');

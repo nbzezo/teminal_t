@@ -7,6 +7,8 @@ const SCRYPT_PARAMS = { N: 32768, r: 8, p: 1, maxmem: 96 * 1024 * 1024 };
 const KEY_LEN = 32;
 const SALT_LEN = 16;
 const IV_LEN = 12;
+const MAX_SCRYPT_MEMORY = 512 * 1024 * 1024;
+const MAX_SCRYPT_WORK = 4 * 1024 * 1024;
 
 function makeSalt() {
   return crypto.randomBytes(SALT_LEN);
@@ -28,7 +30,19 @@ function readParams(value) {
   const r = Number(value.r);
   const p = Number(value.p);
   const powerOfTwo = Number.isInteger(N) && N >= 1024 && N <= 1048576 && (N & (N - 1)) === 0;
-  if (!powerOfTwo || !Number.isInteger(r) || r < 1 || r > 32 || !Number.isInteger(p) || p < 1 || p > 16) {
+  const memory = 128 * N * r;
+  const work = N * r * p;
+  if (
+    !powerOfTwo ||
+    !Number.isInteger(r) ||
+    r < 1 ||
+    r > 32 ||
+    !Number.isInteger(p) ||
+    p < 1 ||
+    p > 16 ||
+    memory > MAX_SCRYPT_MEMORY ||
+    work > MAX_SCRYPT_WORK
+  ) {
     throw new Error('Tham số mã hoá của kho không hợp lệ');
   }
   // scrypt cần khoảng 128 * N * r byte; cộng biên để Node không từ chối.
@@ -81,4 +95,14 @@ function wipe(buf) {
   if (Buffer.isBuffer(buf)) buf.fill(0);
 }
 
-module.exports = { makeSalt, deriveKey, encrypt, decrypt, wipe, readParams, SCRYPT_PARAMS };
+module.exports = {
+  makeSalt,
+  deriveKey,
+  encrypt,
+  decrypt,
+  wipe,
+  readParams,
+  SCRYPT_PARAMS,
+  MAX_SCRYPT_MEMORY,
+  MAX_SCRYPT_WORK,
+};
