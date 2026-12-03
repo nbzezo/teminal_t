@@ -52,7 +52,7 @@ Picker backup/restore/log **đã nghiệm thu R03 B1–B9/L1–L6** trên profil
 
 ## Sử dụng và giới hạn
 
-Lưu host/user/port/key/jump, nhóm/notes/environment, thư mục/lệnh POSIX và tmux. Credential opt-in mã hóa ở Rust, renderer chỉ nhận cờ/version; đổi endpoint/key/jump xóa credential cũ. Xác minh fingerprint độc lập trước trust host mới. Importer SSH config có preview, Host tường minh và tối đa hai hop; không thực thi ProxyCommand/Include/Match hoặc tự kết nối, không nhập trực tiếp vault Electron. Tags/favorite/color, thống kê lần dùng và timeout/keepalive theo profile chưa ngang bản gốc (F04).
+Lưu host/user/port/key/jump, nhóm/notes/environment, thư mục/lệnh POSIX và tmux. Credential opt-in mã hóa ở Rust, renderer chỉ nhận cờ/version; đổi endpoint/key/jump xóa credential cũ. Xác minh fingerprint độc lập trước trust host mới. Importer SSH config có preview, Host tường minh và tối đa hai hop; không thực thi ProxyCommand/Include/Match hoặc tự kết nối, không nhập trực tiếp vault Electron. Tags/yêu thích/màu, thống kê lần dùng, sắp xếp theo nhóm/gần nhất và timeout/keepalive theo profile đã bổ sung ngày 2026-12-03 (chỉ áp cho SSH OpenSSH, chưa áp cho shared SSH; chưa kiểm native Windows), xem [PARITY_FOLLOWUP](docs/PARITY_FOLLOWUP.md).
 
 Workspace có4 pane/tab,32 pane tổng, kéo tỷ lệ/đổi hướng/rename/phóng/tách/đóng. Restore layout dựng pane chờ, không tự nối mạng/startup. Layout/font/theme là metadata plaintext trong profile WebView, không chứa credential/output và không nằm trong backup kho.
 

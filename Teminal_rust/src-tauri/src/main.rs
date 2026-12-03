@@ -220,6 +220,16 @@ fn open_terminal(
         connection_id: connection_id.clone(),
     });
     if !host.trim().is_empty() {
+        if let Some(id) = &connection_id {
+            if let Some(profile) = vault_guard.load()?.as_array().and_then(|items| {
+                items
+                    .iter()
+                    .find(|item| item["id"].as_str() == Some(id.as_str()))
+                    .cloned()
+            }) {
+                profile_timing(&mut cmd, &profile, reconnect == Some(true))?;
+            }
+        }
         ssh_options(&mut cmd, key_path.as_deref(), jump_host.as_deref())?;
         let secret = zeroize::Zeroizing::new(vault_guard.credential(
             host.trim(),
@@ -583,6 +593,41 @@ fn validate_jump(jump: &str) -> Result<(), String> {
     }
     Ok(())
 }
+/// Applies the saved profile's keepalive/connect timeout. OpenSSH keeps the first
+/// value it sees, so the default keepalive argument is rewritten in place and the
+/// timeout is inserted before the destination. Reconnects keep their own short
+/// timeout so the retry budget stays bounded.
+fn profile_timing(
+    cmd: &mut CommandBuilder,
+    profile: &serde_json::Value,
+    reconnect: bool,
+) -> Result<(), String> {
+    if let Some(interval) = profile["keepaliveInterval"].as_u64() {
+        if interval > 3600 {
+            return Err("Keepalive không hợp lệ".into());
+        }
+        let argv = cmd.get_argv_mut();
+        let slot = argv
+            .iter_mut()
+            .find(|arg| {
+                arg.to_str()
+                    .is_some_and(|a| a.starts_with("ServerAliveInterval="))
+            })
+            .ok_or("Thiếu tùy chọn keepalive")?;
+        *slot = format!("ServerAliveInterval={interval}").into();
+    }
+    if let Some(timeout) = profile["connectTimeout"].as_u64().filter(|t| *t > 0) {
+        if timeout > 300 {
+            return Err("Timeout kết nối không hợp lệ".into());
+        }
+        if !reconnect {
+            let host = cmd.get_argv_mut().pop().ok_or("Thiếu host")?;
+            cmd.args(["-o", &format!("ConnectTimeout={timeout}")]);
+            cmd.arg(host);
+        }
+    }
+    Ok(())
+}
 fn ssh_options(
     cmd: &mut CommandBuilder,
     key: Option<&str>,
@@ -753,6 +798,7 @@ fn main() {
             vault::vault_save,
             vault::vault_credentials,
             vault::vault_duplicate,
+            vault::vault_mark_used,
             vault::settings_load,
             vault::settings_save,
             ssh_config::ssh_config_preview,
@@ -819,6 +865,45 @@ fn vault_lock(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn profile_timing_overrides_defaults_before_destination() -> Result<(), String> {
+        let args = |cmd: &CommandBuilder| {
+            cmd.get_argv()
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        let mut cmd = command("example.test", "alice", 22)?;
+        profile_timing(
+            &mut cmd,
+            &serde_json::json!({"connectTimeout":20,"keepaliveInterval":0}),
+            false,
+        )?;
+        let argv = args(&cmd);
+        assert!(argv.contains(&"ServerAliveInterval=0".into()));
+        assert!(!argv.contains(&"ServerAliveInterval=15".into()));
+        assert_eq!(argv[argv.len() - 2], "ConnectTimeout=20");
+        assert_eq!(argv.last().map(String::as_str), Some("example.test"));
+        let mut retry = command("example.test", "alice", 22)?;
+        profile_timing(&mut retry, &serde_json::json!({"connectTimeout":20}), true)?;
+        assert!(!args(&retry).iter().any(|a| a.starts_with("ConnectTimeout")));
+        assert!(args(&retry).contains(&"ServerAliveInterval=15".into()));
+        let mut untouched = command("example.test", "alice", 22)?;
+        let before = args(&untouched);
+        profile_timing(
+            &mut untouched,
+            &serde_json::json!({"connectTimeout":0}),
+            false,
+        )?;
+        assert_eq!(before, args(&untouched));
+        assert!(profile_timing(
+            &mut untouched,
+            &serde_json::json!({"keepaliveInterval":9999}),
+            false
+        )
+        .is_err());
+        Ok(())
+    }
     #[test]
     fn startup_is_remote_after_auth_and_directory_is_literal() -> Result<(), String> {
         let mut cmd = command("example.test", "alice", 22)?;

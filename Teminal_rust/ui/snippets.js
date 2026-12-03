@@ -114,7 +114,8 @@ function renderPalette() {
     ...saved.map(c => ({ title: `Kết nối: ${c.group || ''} ${c.name || c.host} · ${c.user}@${c.host}:${c.port}`, action: () => window.parent.openWorkspaceConnection(c) })),
     ...snippets.map(item => ({ title: `Lệnh: ${item.group?item.group+' / ':''}${item.name}`, search:item.command, action: () => prepareSnippet(item) })),
     ...(window.parent.terminalTabs?.() || []).map(tab => ({ title: `Tab: ${tab.title}`, action: () => window.parent.activateTerminal(tab.id) })),
-  ].filter(item => (paletteMode !== 'pane' || item.title.startsWith('Tab: ')) && SnippetTools.fold(item.title+' '+(item.search||'')).includes(SnippetTools.fold(paletteInput.value))).slice(0, 100);
+    ...(paletteMode === 'pane' && window.parent.openWorkspacePane ? saved.map(c => ({ title: `Pane mới: ${c.name || c.host} · ${c.user}@${c.host}:${c.port}`, search: [c.group, c.tags].join(' '), pane: true, action: () => window.parent.openWorkspacePane(c) })) : []),
+  ].filter(item => (paletteMode !== 'pane' || item.pane || item.title.startsWith('Tab: ')) && SnippetTools.fold(item.title+' '+(item.search||'')).includes(SnippetTools.fold(paletteInput.value))).slice(0, 100);
   paletteResults.replaceChildren();
   choices.forEach((item, i) => { const button = document.createElement('button'); button.id = paletteResults.id + '-' + i; button.setAttribute('role', 'option'); button.tabIndex = -1; button.textContent = item.title; button.onclick = () => { paletteDialog.close(); item.action(); }; paletteResults.append(button); }); selectPalette(0);
 }

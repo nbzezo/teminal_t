@@ -213,12 +213,12 @@ function applyDisplay() {
   fontChoice.value = Object.hasOwn(terminalFonts, font) ? font : 'ubuntu';
   themeChoice.value = theme === 'system' || Object.hasOwn(terminalThemes, theme) ? theme : 'aubergine';
   fontSize = Math.min(32, Math.max(10, Number(localStorage.getItem('fontSize')) || 14));
-  term.options.fontSize = fontSize; term.options.fontFamily = terminalFonts[fontChoice.value]; term.options.theme = terminalThemes[themeChoice.value === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : themeChoice.value];
+  term.options.fontSize = fontSize; term.options.fontFamily = terminalFonts[fontChoice.value]; const background = localStorage.getItem('terminalBackground'); const baseTheme = terminalThemes[themeChoice.value === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : themeChoice.value]; term.options.theme = /^#[0-9a-f]{6}$/i.test(background || '') ? { ...baseTheme, background } : baseTheme;
   document.getElementById('terminal').style.background = term.options.theme.background;
   fit.fit();
 }
 window.parent.addEventListener('display-changed', applyDisplay);
-const onDisplayStorage = event => { if (['fontSize', 'terminalFont', 'terminalTheme', null].includes(event.key)) applyDisplay(); };
+const onDisplayStorage = event => { if (['fontSize', 'terminalFont', 'terminalTheme', 'terminalBackground', null].includes(event.key)) applyDisplay(); };
 window.addEventListener('storage', onDisplayStorage);
 window.addEventListener('unload', () => { window.parent.removeEventListener('display-changed', applyDisplay); window.removeEventListener('storage', onDisplayStorage); });
 applyDisplay();

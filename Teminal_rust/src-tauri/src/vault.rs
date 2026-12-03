@@ -326,7 +326,27 @@ impl Vault {
             .collect::<String>()
             .into();
         copy["name"] = format!("{} (bản sao)", copy["name"].as_str().unwrap_or("Kết nối")).into();
+        if let Some(object) = copy.as_object_mut() {
+            object.remove("lastUsedAt");
+            object.remove("useCount");
+        }
         list.push(copy);
+        self.save_document(&document)
+    }
+    /// Records a successful open without CAS: only usage counters change, so a
+    /// concurrent edit elsewhere is not overwritten.
+    fn mark_used(&self, id: &str, now_ms: u64) -> Result<(), String> {
+        crate::validate_id(id)?;
+        let mut document = self.load_document()?;
+        let item = document["connections"]
+            .as_array_mut()
+            .ok_or("Kho không hợp lệ")?
+            .iter_mut()
+            .find(|item| item["id"].as_str() == Some(id))
+            .ok_or("Kết nối không còn tồn tại")?;
+        let count = item["useCount"].as_u64().unwrap_or(0).saturating_add(1);
+        item["useCount"] = count.into();
+        item["lastUsedAt"] = now_ms.into();
         self.save_document(&document)
     }
     fn save_settings(
@@ -596,6 +616,50 @@ fn validate_snippets(value: &serde_json::Value) -> Result<(), String> {
     }
     Ok(())
 }
+/// Optional per-profile metadata shared with the Electron reference app. Every
+/// field is a plain string/number so older schema-3 binaries still accept it.
+fn validate_profile_metadata(item: &serde_json::Value) -> Result<(), String> {
+    let bounded = |field: &str, min: u64, max: u64| {
+        item.get(field)
+            .is_none_or(|v| v.as_u64().is_some_and(|n| (min..=max).contains(&n)))
+    };
+    if !bounded("favorite", 0, 1) {
+        return Err("Đánh dấu yêu thích không hợp lệ".into());
+    }
+    if !bounded("connectTimeout", 0, 300) {
+        return Err("Timeout kết nối cần 0–300 giây (0 = mặc định)".into());
+    }
+    if !bounded("keepaliveInterval", 0, 3600) {
+        return Err("Keepalive cần 0–3600 giây (0 = tắt)".into());
+    }
+    if !bounded("lastUsedAt", 0, u64::MAX) || !bounded("useCount", 0, u64::MAX) {
+        return Err("Thống kê sử dụng không hợp lệ".into());
+    }
+    if let Some(color) = item.get("color") {
+        let color = color.as_str().ok_or("Màu không hợp lệ")?;
+        if !color.is_empty()
+            && !(color.len() == 7
+                && color.starts_with('#')
+                && color[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err("Màu cần dạng #rrggbb".into());
+        }
+    }
+    if let Some(tags) = item.get("tags") {
+        let tags = tags.as_str().ok_or("Tags không hợp lệ")?;
+        if tags.len() > 512
+            || tags.split(',').filter(|t| !t.trim().is_empty()).count() > 20
+            || tags.chars().any(|c| {
+                c.is_control()
+                    || ('\u{202a}'..='\u{202e}').contains(&c)
+                    || ('\u{2066}'..='\u{2069}').contains(&c)
+            })
+        {
+            return Err("Tags tối đa 20 mục, 512 byte, không có ký tự điều khiển".into());
+        }
+    }
+    Ok(())
+}
 fn validate(value: &serde_json::Value) -> Result<(), String> {
     let items = value.as_array().ok_or("Danh sách kết nối không hợp lệ")?;
     if items.len() > 1000 {
@@ -632,6 +696,7 @@ fn validate(value: &serde_json::Value) -> Result<(), String> {
         }) {
             return Err("Tên tmux không hợp lệ".into());
         }
+        validate_profile_metadata(item)?;
         for field in ["password", "passphrase"] {
             if item[field]
                 .as_str()
@@ -760,6 +825,18 @@ pub fn vault_duplicate(
         .lock()
         .map_err(|e| e.to_string())?
         .duplicate(&target, &expected)
+}
+#[tauri::command]
+pub fn vault_mark_used(id: String, store: tauri::State<Store>) -> Result<(), String> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_millis() as u64;
+    store
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .mark_used(&id, now)
 }
 #[tauri::command]
 pub fn settings_load(store: tauri::State<Store>) -> Result<serde_json::Value, String> {
@@ -1170,6 +1247,43 @@ mod tests {
         v.key = Some(Zeroizing::new([0; 32]));
         assert!(!v.expired(now + Duration::from_secs(899)));
         assert!(v.expired(now + Duration::from_secs(900)));
+    }
+    #[test]
+    fn profile_metadata_is_validated_and_usage_is_tracked() -> Result<(), String> {
+        let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let mut vault = Vault::new(dir.path().join("vault"));
+        vault.unlock("metadata-password")?;
+        let profile = serde_json::json!({"id":"p-1","host":"server","user":"alice","port":22,"name":"Máy chủ","tags":"web, prod, việt","favorite":1,"color":"#e95420","connectTimeout":20,"keepaliveInterval":0});
+        vault.save(&serde_json::json!([profile]))?;
+        for (field, bad) in [
+            ("favorite", serde_json::json!(2)),
+            ("favorite", serde_json::json!(true)),
+            ("color", serde_json::json!("red")),
+            ("color", serde_json::json!("#12345g")),
+            ("connectTimeout", serde_json::json!(301)),
+            ("keepaliveInterval", serde_json::json!(-1)),
+            ("tags", serde_json::json!("a\u{202e}b")),
+            ("tags", serde_json::json!("x,".repeat(21))),
+            ("useCount", serde_json::json!(1.5)),
+        ] {
+            let mut item = profile.clone();
+            item[field] = bad;
+            assert!(vault.save(&serde_json::json!([item])).is_err(), "{field}");
+        }
+        vault.mark_used("p-1", 1_700_000_000_000)?;
+        vault.mark_used("p-1", 1_700_000_000_500)?;
+        let loaded = vault.load()?;
+        assert_eq!(loaded[0]["useCount"], 2);
+        assert_eq!(loaded[0]["lastUsedAt"], 1_700_000_000_500u64);
+        assert_eq!(loaded[0]["tags"], "web, prod, việt");
+        assert!(vault.mark_used("missing", 1).is_err());
+        assert!(vault.mark_used("bad id", 1).is_err());
+        vault.duplicate(&loaded[0], &loaded)?;
+        let copies = vault.load()?;
+        assert_eq!(copies.as_array().map(Vec::len), Some(2));
+        assert!(copies[1].get("useCount").is_none() && copies[1].get("lastUsedAt").is_none());
+        assert_eq!(copies[1]["favorite"], 1);
+        Ok(())
     }
     #[test]
     fn backup_restore_merges_without_overwrite() -> Result<(), String> {

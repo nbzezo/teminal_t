@@ -1,3 +1,7 @@
+## Bổ sung tương đương Electron — 2026-12-03
+
+F04 tags/favorite/color/thống kê dùng/timeout-keepalive theo profile, F12 chọn jump host đã lưu, F21 danh sách máy chủ bằng bàn phím/menu và mở pane sang máy khác, F22 copy khi bôi đen, F24 màu nền terminal đã được triển khai. Kiểm unit/renderer trên Linux; chưa kiểm native Windows. Xem [PARITY_FOLLOWUP](PARITY_FOLLOWUP.md). Các disposition F04 "không nhận parity tags/color/favorite/lịch sử dùng/timeout/keepalive" bên dưới là lịch sử.
+
 ## Sửa terminal cục bộ — 2026-11-26
 
 Đã sửa cắt dòng cuối TUI khi resize: FitAddon trừ padding trên xterm, không trừ padding của parent; chuyển8px từ host sang xterm, giữ main min-height0. Mở khóa mặc định tạo đúng một Local trước, layout cũ giữ pending/không tự SSH/startup; đọc snapshot layout trước khi tạo Local để tránh tự ghi đè snapshot. Tối đa32pane gồm Local mới. Đây là yêu cầu mới thay hành vi fresh-empty của lượt UI trước.

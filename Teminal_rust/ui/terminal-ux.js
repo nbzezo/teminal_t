@@ -12,10 +12,12 @@ clipboardClear.onchange=()=>{localStorage.setItem('clipboardClearSeconds',clipbo
 window.parent.addEventListener('clipboard-settings-changed',syncClipboardOption);
 const onClipboardStorage=event=>{if(event.key==='clipboardClearSeconds'||event.key===null)syncClipboardOption();};window.addEventListener('storage',onClipboardStorage);
 window.addEventListener('unload',()=>{window.parent.removeEventListener('clipboard-settings-changed',syncClipboardOption);window.removeEventListener('storage',onClipboardStorage);});
-async function copySelection() {
-  const text=term.getSelection();if(!text){fail('Chọn nội dung terminal trước khi copy');return;}
+async function copySelection(quiet=false) {
+  const text=term.getSelection();if(!text){if(!quiet)fail('Chọn nội dung terminal trước khi copy');return;}
   try { if(windowsClipboard) await invoke('clipboard_write',{text,clearAfter:Number(clipboardClear.value)});else await navigator.clipboard.writeText(text);status.textContent='Đã copy nội dung đã chọn'; }catch(e){fail(e);}
 }
+let copyOnSelectTimer;
+term.onSelectionChange(()=>{clearTimeout(copyOnSelectTimer);if(localStorage.getItem('copyOnSelect')!=='1'||composing||!term.hasSelection())return;copyOnSelectTimer=setTimeout(()=>{if(term.hasSelection())copySelection(true);},250);});
 async function pasteText(text) {
   if(!connected||opening||paneLocked||composing||window.parent.isActiveTerminal?.(sessionId)===false)return;
   if(typeof text!=='string'||new TextEncoder().encode(text).length>1024*1024||text.includes('\0')){fail('Clipboard quá1 MiB hoặc chứa NUL');return;}
@@ -29,7 +31,7 @@ async function pasteClipboard() {
   const current=generation;
   try {const text=windowsClipboard?await invoke('clipboard_read'):await navigator.clipboard.readText();if(current===generation)await pasteText(text);}catch(e){fail(e);}
 }
-for(const [caption,action] of [['Copy',copySelection],['Paste',pasteClipboard]]){const button=document.createElement('button');button.textContent=caption;button.onclick=action;tools.append(button);}
+for(const [caption,action] of [['Copy',copySelection],['Paste',pasteClipboard]]){const button=document.createElement('button');button.textContent=caption;button.onclick=()=>action();tools.append(button);}
 const terminalHost=document.getElementById('terminal');
 terminalHost.addEventListener('paste',event=>{event.preventDefault();event.stopImmediatePropagation();pasteText(event.clipboardData?.getData('text/plain')||'').catch(fail);},true);
 const terminalMenu=document.createElement('div');terminalMenu.className='terminal-context';terminalMenu.setAttribute('role','menu');terminalMenu.hidden=true;

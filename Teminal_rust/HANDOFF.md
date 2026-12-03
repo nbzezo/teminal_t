@@ -4,6 +4,10 @@ CURRENT_TASK: R13
 CURRENT_STATUS: IMPLEMENTED_WITH_KNOWN_LIMIT
 NEXT_TASK: NONE
 
+## Bổ sung tương đương Electron — 2026-12-03
+
+IMPLEMENTED_WITH_KNOWN_LIMIT theo yêu cầu user, không phải task R mới. Thêm tags/yêu thích/màu, thống kê dùng (`vault_mark_used`), danh sách nhóm và sắp xếp như bản gốc, timeout/keepalive theo profile (backend đọc từ kho), chọn jump host đã lưu, điều hướng danh sách bằng bàn phím và menu chuột phải, mở máy chủ thành pane trong tab hiện tại, copy khi bôi đen, màu nền terminal. Rust 42 unit/8 ignored, clippy/fmt/release build, renderer mới `test/ui-parity.cjs` và các regression liên quan đều đạt trên Linux. `ui.cjs`/`terminal-ux.cjs`/`terminal-layout.cjs` fail cả trên baseline trong môi trường đó. Chưa kiểm Windows native/exe. Lỗi tmux/DA WinSSH 9.5 vẫn chưa sửa. Chi tiết tại [docs/PARITY_FOLLOWUP.md](docs/PARITY_FOLLOWUP.md).
+
 ## Sửa terminal cục bộ — 2026-11-26
 
 Đã sửa cắt dòng cuối TUI khi resize: FitAddon trừ padding trên xterm, không trừ padding của parent; chuyển8px từ host sang xterm, giữ main min-height0. Mở khóa mặc định tạo đúng một Local trước, layout cũ giữ pending/không tự SSH/startup; đọc snapshot layout trước khi tạo Local để tránh tự ghi đè snapshot. Tối đa32pane gồm Local mới. Đây là yêu cầu mới thay hành vi fresh-empty của lượt UI trước.
