@@ -1,0 +1,1 @@
+{"name":"teminal-rust","version":"0.1.0","private":true,"scripts":{"dev":"tauri dev","build":"tauri build","test":"node test/snippets.cjs && node test/session-log.cjs && cargo test --locked --manifest-path src-tauri/Cargo.toml","test:ssh":"node test/ssh-fixture.cjs","test:native":"node test/tauri-smoke.cjs"},"devDependencies":{"@tauri-apps/cli":"^2","ssh2":"^1.17.0"}}

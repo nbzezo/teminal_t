@@ -1,0 +1,33 @@
+name: Teminal Rust
+on:
+  push:
+    paths: ['Teminal_rust/**', '.github/workflows/tauri.yml']
+  pull_request:
+    paths: ['Teminal_rust/**', '.github/workflows/tauri.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: System dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev openssh-client tmux util-linux
+      - run: npm ci
+        working-directory: Teminal_rust
+      - run: node Teminal_rust/test/snippets.cjs
+      - run: node Teminal_rust/test/session-log.cjs
+      - run: sh Teminal_rust/test/tmux-linux.sh
+      - run: cargo fmt --manifest-path Teminal_rust/src-tauri/Cargo.toml --check
+      - run: cargo test --locked --manifest-path Teminal_rust/src-tauri/Cargo.toml
+      - run: cargo clippy --locked --manifest-path Teminal_rust/src-tauri/Cargo.toml --all-targets -- -D warnings
+      - run: node Teminal_rust/test/ssh-fixture.cjs
+      - run: npm run build -- --no-bundle
+        working-directory: Teminal_rust

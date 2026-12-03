@@ -1,0 +1,3 @@
+Symbolic SVG paths adapted from src/renderer/core.js in the reference SSH Manager 1.2.0 project.
+Reference package author: Dương Anh Tuấn. The reference package declares the MIT license.
+The bundled Ubuntu Sans / Ubuntu Sans Mono font licenses are preserved under fonts/.

@@ -1,0 +1,14 @@
+:root{color-scheme:dark}
+:root[data-appearance=light]{color-scheme:light}
+[data-appearance=light] body{background:#f4f6fa;color:#202c3d}
+[data-appearance=light] aside,[data-appearance=light] dialog,[data-appearance=light] nav button{background:#e8edf4;color:#202c3d}
+[data-appearance=light] p{color:#46576d}
+[data-appearance=light] h1 span,[data-appearance=light] #status{color:#176052}
+[data-appearance=light] input,[data-appearance=light] select,[data-appearance=light] textarea,[data-appearance=light] .snippet-run pre{background:#fff;color:#202c3d;border-color:#718299}
+[data-appearance=light] input::placeholder,[data-appearance=light] textarea::placeholder{color:#52647c}
+[data-appearance=light] button,[data-appearance=light] dialog button,[data-appearance=light] section>button:not(:first-child){background:#226656;color:#fff}
+[data-appearance=light] nav button[aria-pressed=true]{background:#226656;color:#fff}
+[data-appearance=light] .palette-dialog [role=option]{background:#e8edf4;color:#202c3d}
+[data-appearance=light] .palette-dialog [role=option][aria-selected=true]{background:#226656;color:#fff}
+[data-appearance=light] button:focus-visible,[data-appearance=light] input:focus-visible,[data-appearance=light] select:focus-visible,[data-appearance=light] textarea:focus-visible{outline:2px solid #155f9c;outline-offset:2px}
+.app-appearance{font:inherit;background:#191f2b;color:inherit;border:1px solid #708096;padding:8px;margin:4px}

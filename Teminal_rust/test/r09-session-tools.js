@@ -1,0 +1,51 @@
+(async()=>{
+  const core=window.__TAURI__.core,steps=[],evidence={};
+  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const assert=(value,label)=>{if(!value)throw new Error(label);};
+  async function wait(check,label){const end=Date.now()+20000;while(Date.now()<end){if(await check())return;await pause(50);}throw new Error('Timed out: '+label);}
+  let frame,doc;
+  try{
+    await wait(()=>window.parent.uiDomFor(window).querySelector('.vault-gate'),'gate');const gate=window.parent.uiDomFor(window).querySelector('.vault-gate');await window.uiTestUnlock('r09-isolated-password');
+    await wait(()=>window.parent.uiDomFor(window).querySelector('iframe')?.contentDocument?.getElementById('status')?.textContent==='Local','local');frame=window.parent.uiDomFor(window).querySelector('iframe');doc=window.uiDomFor(frame.contentWindow);
+    const id=new URL(frame.src).hash.slice(1),text=()=>Array.from(doc.querySelectorAll('.xterm-rows')).map(row=>row.textContent).join('\n');
+    const button=caption=>Array.from(doc.querySelectorAll('button')).find(b=>b.textContent===caption);
+    const initial=await core.invoke('smoke_diagnostics_check',{secrets:[]});assert(initial.files.length===0&&!window.diagnosticsEnabled(),'diagnostics default off without file');
+    await window.setDiagnostics(true);
+    const safe=await window.backendInvoke('smoke_privacy_error',{password:'R09-private-password'}).catch(error=>String(error));
+    for(const secret of ['R09-private-password','fixture-private','R09-native-token'])assert(!safe.includes(secret),'UI redacts '+secret);
+    button('Lệnh nhanh').click();await wait(()=>doc.querySelector('input[aria-label="Tìm lệnh nhanh"]'),'snippet editor');
+    const editor=doc.querySelector('dialog[aria-label="Quản lý lệnh nhanh"]');
+    const snippetForm=editor.querySelector('form'),inputs=snippetForm.querySelectorAll('input');inputs[0].value='R09 deploy';inputs[1].value='Vận hành';snippetForm.querySelector('textarea').value="Write-Output ('R09_SNIPPET_' + '${VALUE}')";snippetForm.requestSubmit();
+    await wait(()=>editor.querySelector('.snippet-list section'),'snippet save');
+    const search=editor.querySelector('[aria-label="Tìm lệnh nhanh"]');search.value='write-output';search.dispatchEvent(new Event('input'));assert(editor.querySelectorAll('.snippet-list section').length===1,'content search');
+    search.value='van hanh';search.dispatchEvent(new Event('input'));assert(editor.querySelectorAll('.snippet-list section').length===1,'group accent search');
+    editor.querySelector('.snippet-list button').click();const variable=doc.querySelector('.snippet-variable');await wait(()=>variable.open,'native variable input');variable.querySelector('input').value='OK';variable.querySelector('form').requestSubmit();await wait(()=>doc.querySelector('.snippet-run')?.open,'native variable preview');
+    assert(!text().includes('R09_SNIPPET_OK'),'preview does not execute');button('Gửi lệnh vào terminal').click();await wait(()=>text().includes('R09_SNIPPET_OK'),'native snippet execution');
+    steps.push('native grouped/content snippet search, variable preview and local execution');
+    const f=window.__TEMINAL_TEST_SSH;assert(f,'SSH fixture');
+    for(const [key,value] of [['host','127.0.0.1'],['user','fixture'],['port',f.port],['keyPath',f.key]])doc.getElementById(key).value=value;
+    doc.getElementById('sharedSsh').checked=true;doc.getElementById('connect').requestSubmit();
+    await wait(()=>doc.querySelector('main').getAttribute('aria-busy')==='false'&&doc.getElementById('status').textContent.startsWith('SSH'),'shared owner');
+    const before=await core.invoke('smoke_shared_state');button('Metrics').click();const metrics=doc.querySelector('dialog[aria-label="Số liệu máy chủ Linux"]'),auto=metrics.querySelector('input[type="checkbox"]'),submit=metrics.querySelector('button');const setAuto=value=>{auto.checked=value;auto.dispatchEvent(new Event('change'));};setAuto(true);
+    await wait(()=>metrics.querySelectorAll('dd').length===5&&!submit.disabled,'actual Linux sample');
+    evidence.linux=Array.from(doc.querySelectorAll('dialog[aria-label="Số liệu máy chủ Linux"] dd')).map(node=>node.textContent);
+    assert(!evidence.linux[1].endsWith('/ 0.00 GiB')&&!evidence.linux[2].endsWith('/ 0.00 GiB'),'nonzero Linux RAM/disk');
+    await wait(async()=>(await core.invoke('smoke_shared_state')).metricsProbes>=before.metricsProbes+2,'real ten-second refresh');
+    await wait(()=>!submit.disabled,'second sample finished');const refreshed=await core.invoke('smoke_shared_state');
+    assert(refreshed.connections===before.connections&&refreshed.authenticated===before.authenticated,'metrics reuses authenticated owner');assert(refreshed.peakPendingMetrics===1,'no overlapping probes');evidence.refresh=refreshed;
+    setAuto(false);
+    let mismatch=false;try{await core.invoke('server_metrics',{id,connection:{host:'wrong.invalid',user:'fixture',port:Number(f.port),keyPath:f.key,password:'',jumpHost:'',connectionId:null}});}catch{mismatch=true;}assert(mismatch,'owner endpoint mismatch rejected');
+    await core.invoke('write_terminal',{id,data:'R09_HOLD_METRICS\r'});await wait(()=>text().includes('R09_HOLD_READY'),'held fixture ready');metrics.querySelector('form').requestSubmit();
+    await wait(async()=>(await core.invoke('smoke_shared_state')).pendingMetrics===1,'probe held');metrics.close();await wait(async()=>(await core.invoke('smoke_shared_state')).pendingMetrics===0,'dialog closes its channel');
+    assert(await core.invoke('terminal_running',{id}),'cancel preserves shell');await core.invoke('write_terminal',{id,data:'R09_AFTER_CANCEL\r'});await wait(()=>text().includes('R09_AFTER_CANCEL'),'shell after cancel');
+    const stopped=await core.invoke('smoke_shared_state');await pause(11000);assert((await core.invoke('smoke_shared_state')).metricsProbes===stopped.metricsProbes,'no timer after dialog close');
+    steps.push('actual Linux read-only metrics, real 10s refresh on existing SSH owner, endpoint binding, cancellation preserves shell and no probe after close');
+    await core.invoke('write_terminal',{id,data:'R09_HOLD_METRICS\r'});await pause(100);button('Metrics').click();setAuto(true);await wait(async()=>(await core.invoke('smoke_shared_state')).pendingMetrics===1,'held probe before lock');
+    await window.setDiagnostics(false);evidence.diagnostics=await core.invoke('smoke_diagnostics_check',{secrets:['R09-private-password','R09-native-token','fixture-private',f.key,'R09_SNIPPET_']});
+    assert(evidence.diagnostics.records>0&&evidence.diagnostics.schemaOnly&&evidence.diagnostics.secretsAbsent,'real bounded metadata-only files');
+    window.parent.uiDomFor(window).querySelector('[aria-label="Khóa kho (Ctrl+L)"]').click();await wait(()=>!gate.hidden&&window.parent.uiDomFor(window).querySelectorAll('iframe').length===0,'UI locked');await wait(async()=>(await core.invoke('smoke_shared_state')).pendingMetrics===0,'lock cancels probe');
+    const locked=await core.invoke('smoke_shared_state');await pause(11000);assert((await core.invoke('smoke_shared_state')).metricsProbes===locked.metricsProbes,'no poll after lock');assert(!window.diagnosticsEnabled(),'lock disables diagnostics');
+    steps.push('lock cancels pending metrics; real diagnostics file contains only typed metadata, fixture secrets absent, logging opt-in and disabled on lock');
+    await core.invoke('smoke_result',{report:{ok:true,steps,evidence}});
+  }catch(error){await core.invoke('smoke_result',{report:{ok:false,error:String(error),stack:error?.stack,steps,evidence,text:doc?Array.from(doc.querySelectorAll('.xterm-rows')).map(row=>row.textContent).join('\n').slice(-3000):''}});}
+})();

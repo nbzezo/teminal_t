@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const SessionLog = require('../ui/session-log.js');
+const log = new SessionLog(32);
+const bytes = new TextEncoder().encode('Tiếng Việt 🚀');
+log.append(bytes); assert.equal(log.text, '');
+log.start(); for (const byte of bytes) log.append([byte]); log.stop();
+assert.equal(log.text, 'Tiếng Việt 🚀'); assert.equal(log.size, bytes.length);
+log.append([65]); assert.equal(log.text, 'Tiếng Việt 🚀');
+log.start(); log.append(new TextEncoder().encode('a'.repeat(32))); log.append([66]);
+assert.equal(log.text, 'a'.repeat(32)); assert.equal(log.full, true); assert.equal(log.recording, false);
+log.start(); assert.equal(log.full, false); assert.equal(log.size, 0);
+console.log('Session log passed: opt-in, UTF-8 chunk boundaries, stop, cap and reset');

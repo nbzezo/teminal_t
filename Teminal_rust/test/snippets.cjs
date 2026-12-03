@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const tools = require('../ui/snippet-tools.js');
+assert.equal(tools.fold('Máy chủ Hà Nội Đẹp'), 'may chu ha noi dep');
+assert.deepEqual(tools.variables('echo ${NAME} ${DIR} ${NAME} $HOME'), ['NAME', 'DIR']);
+assert.equal(tools.expand('printf "${NAME}"\r\ncd ${DIR}', { NAME: '$&', DIR: '/srv' }), 'printf "$&"\ncd /srv');
+assert.equal(tools.expand('echo ${NAME}', { NAME: '${OTHER}' }), 'echo ${OTHER}');
+assert.throws(() => tools.expand('echo ${MISSING}', {}), /Thiếu biến/);
+assert.throws(() => tools.expand('echo ${NAME}', { NAME: 'x\nrm -rf /' }), /điều khiển/);
+assert.throws(() => tools.expand('echo \x1b[2J', {}), /điều khiển/);
+assert.throws(() => tools.expand('echo \u202ehidden', {}), /điều khiển/);
+assert.throws(() => tools.expand('x'.repeat(65537), {}), /quá dài/);
+assert.throws(() => tools.variables(Array.from({ length: 33 }, (_, i) => '${V' + i + '}').join(' ')), /32 biến/);
+const special = Object.create(null); special.__proto__ = 'literal';
+assert.equal(tools.expand('echo ${__proto__}', special), 'echo literal');
+console.log('Snippet helpers passed: accent folding, variable substitution, limits and hidden-control rejection');

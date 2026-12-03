@@ -1,0 +1,32 @@
+[package]
+name = "teminal_rust"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+native-smoke = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+portable-pty = "0.9"
+aes-gcm = "0.10"
+scrypt = { version = "0.11", default-features = false }
+zeroize = "1"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+tokio = { version = "1", features = ["process", "io-util", "fs", "time", "macros", "rt-multi-thread", "sync"] }
+russh-sftp = "3"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+russh = { version = "0.65.4", default-features = false, features = ["ring", "rsa"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_DataExchange", "Win32_System_Memory"] }
+
+# Keep the real KDF cost practical in debug builds as well as release.
+[profile.dev.package.scrypt]
+opt-level = 3
