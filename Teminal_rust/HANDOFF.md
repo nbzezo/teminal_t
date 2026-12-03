@@ -4,6 +4,26 @@ CURRENT_TASK: R13
 CURRENT_STATUS: IMPLEMENTED_WITH_KNOWN_LIMIT
 NEXT_TASK: NONE
 
+## Việc chưa làm — cập nhật 2026-12-03
+
+Danh sách việc còn mở sau đợt bổ sung tương đương Electron ([PARITY_FOLLOWUP](docs/PARITY_FOLLOWUP.md)). Chưa mục nào được triển khai; làm theo thứ tự ưu tiên.
+
+| Ưu tiên | Việc | Ghi chú / điều kiện xong |
+|---|---|---|
+| P0 | Sửa lỗi reconnect tmux với OpenSSH 9.5 trên Windows (DA lọt vào shell, `1cprintf`, timeout remote readiness) | Chỉ tái hiện trên Windows. Tái hiện bằng nonce `5296e707-78d8-469e-80b8-bac870bedb5b` trước khi sửa. Không lọc DA/patch upstream/sửa tmux.conf hệ thống (quy tắc R07); gate native full-tmux phải PASS |
+| P1 | Kiểm native Windows cho đợt 2026-12-03 | Chạy WebView2 thật/exe không smoke: danh sách nhóm/sắp xếp, menu chuột phải, pane trong tab, copy khi bôi đen (cả tự xóa clipboard), màu nền. Rerun `ui.cjs`/`terminal-ux.cjs`/`terminal-layout.cjs` trên Windows (đã fail trên Linux cả baseline) |
+| P1 | Kiểm timeout/keepalive theo profile với máy chủ SSH thật | Mới có unit test thứ tự argv. Cần fixture SSH: ConnectTimeout có hiệu lực, keepalive 0 tắt, reconnect vẫn timeout 5 giây |
+| P2 | Áp timeout/keepalive theo profile cho shared SSH (russh) | `shared_ssh.rs` chưa đọc `connectTimeout`/`keepaliveInterval` |
+| P2 | Metrics/SFTP/tmux list dùng timeout theo profile | Hiện vẫn dùng ConnectTimeout cố định 5/15 giây |
+| P2 | Rebuild release exe và cập nhật hash/manifest | Exe trong RELEASE_HANDOFF chưa chứa đợt 2026-12-03 |
+| P3 | SSH agent | Có code, chưa kiểm vì máy thử Stopped/Disabled |
+| P3 | Kiểm vật lý R08: IME VNI, font/glyph, phím vật lý, mở URL trình duyệt thật, nhiều màn/DPI | User đã hoãn; không nhận synthetic là PASS |
+| P3 | R12 bộ cài Windows (cài/chạy/gỡ an toàn) | DEFERRED_BY_USER; installer cũ không khớp nguồn |
+| — | R11 client Linux/CI | SKIPPED_BY_USER; chỉ mở lại khi user yêu cầu |
+| — | Đối chiếu commit Electron `ec01faf` (local terminal, harden vault/SFTP) với bản Rust | Ma trận chưa phủ commit này; có thể còn khác biệt nhỏ |
+
+Giới hạn đã chấp nhận (không phải lỗi): màu nền và copy khi bôi đen lưu trong hồ sơ WebView, không nằm trong kho/backup; `vault_mark_used` có thể làm form sửa đang mở báo xung đột CAS và tải lại.
+
 ## Bổ sung tương đương Electron — 2026-12-03
 
 IMPLEMENTED_WITH_KNOWN_LIMIT theo yêu cầu user, không phải task R mới. Thêm tags/yêu thích/màu, thống kê dùng (`vault_mark_used`), danh sách nhóm và sắp xếp như bản gốc, timeout/keepalive theo profile (backend đọc từ kho), chọn jump host đã lưu, điều hướng danh sách bằng bàn phím và menu chuột phải, mở máy chủ thành pane trong tab hiện tại, copy khi bôi đen, màu nền terminal. Rust 42 unit/8 ignored, clippy/fmt/release build, renderer mới `test/ui-parity.cjs` và các regression liên quan đều đạt trên Linux. `ui.cjs`/`terminal-ux.cjs`/`terminal-layout.cjs` fail cả trên baseline trong môi trường đó. Chưa kiểm Windows native/exe. Lỗi tmux/DA WinSSH 9.5 vẫn chưa sửa. Chi tiết tại [docs/PARITY_FOLLOWUP.md](docs/PARITY_FOLLOWUP.md).
